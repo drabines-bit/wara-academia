@@ -1,41 +1,17 @@
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import Link from 'next/link'
+import { ArrowLeft, ArrowRight } from 'iconoir-react'
 import { createClient } from '@/lib/supabase/server'
 import { ContentViewer } from '@/components/alumno/ContentViewer'
 import { ViewedTracker } from '@/components/alumno/ViewedTracker'
+import { LEVEL_LABEL, NEXT_LEVEL, TypeIcon, typeLabel } from '@/components/alumno/content-meta'
+import { DetailHead } from '@/components/wara/PageHead'
+import { Chip } from '@/components/wara/Chip'
+import { Alert } from '@/components/wara/Alert'
 import { getMandatoryGate } from '@/lib/onboarding'
-import type { ComplexityLevel } from '@/types/database'
 
 export const dynamic = 'force-dynamic'
-
-const LEVEL_LABEL: Record<string, string> = {
-  basico: 'Básico',
-  intermedio: 'Intermedio',
-  avanzado: 'Avanzado',
-}
-
-const TYPE_LABEL: Record<string, string> = {
-  video: 'Video',
-  pdf: 'PDF',
-  audio: 'Audio',
-  otro: 'Descargable',
-  web: 'Sitio web',
-}
-
-const TYPE_COLOR: Record<string, string> = {
-  video: 'bg-[var(--accent)]/15 text-[var(--accent)]',
-  pdf: 'bg-[var(--warning)]/15 text-[var(--warning)]',
-  audio: 'bg-[var(--success)]/15 text-[var(--success)]',
-  otro: 'bg-[var(--border)] text-[var(--text-secondary)]',
-  web: 'bg-[var(--border)] text-[var(--text-secondary)]',
-}
-
-const NEXT_LEVEL: Record<string, ComplexityLevel | null> = {
-  basico: 'intermedio',
-  intermedio: 'avanzado',
-  avanzado: null,
-}
 
 export async function generateMetadata({
   params,
@@ -49,10 +25,11 @@ export async function generateMetadata({
     .select('title')
     .eq('id', id)
     .single()
-  return {
-    title: content ? `${content.title} — Academia WARA GPS` : 'Contenido — Academia WARA GPS',
-  }
+  return { title: content?.title ?? 'Material' }
 }
+
+const NAV_CARD =
+  'aw-card-link flex min-h-[72px] items-center gap-3 rounded-[var(--radius-l)] border bg-[var(--bg-surface)] px-4 py-3 transition-[border-color] duration-150'
 
 export default async function ContenidoViewerPage({
   params,
@@ -90,130 +67,83 @@ export default async function ContenidoViewerPage({
     .order('title')
 
   const currentIndex = levelContents?.findIndex((c) => c.id === content.id) ?? -1
-  const nextContent = currentIndex >= 0 && levelContents ? (levelContents[currentIndex + 1] ?? null) : null
+  const nextContent =
+    currentIndex >= 0 && levelContents ? (levelContents[currentIndex + 1] ?? null) : null
   const nextLevel = NEXT_LEVEL[content.complexity]
+  const courseHref = `/contenido/${slug}?nivel=${content.complexity}`
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* Navegación / Breadcrumb */}
-      <nav aria-label="Ubicación" className="flex items-center gap-2 text-sm text-[var(--text-muted)]">
-        <Link href="/contenido" className="hover:text-[var(--accent)] transition-colors">
-          Inicio
-        </Link>
-        <span aria-hidden="true">/</span>
-        <Link
-          href={`/contenido/${slug}?nivel=${content.complexity}`}
-          className="truncate hover:text-[var(--accent)] transition-colors"
-        >
-          {product.name}
-        </Link>
-        <span aria-hidden="true">/</span>
-        <span className="text-[var(--text-secondary)] truncate">{content.title}</span>
-      </nav>
-
-      {/* Metadatos */}
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={[
-              'rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wide',
-              TYPE_COLOR[content.type] ?? TYPE_COLOR.otro,
-            ].join(' ')}
-          >
-            {TYPE_LABEL[content.type] ?? content.type}
-          </span>
-          <span className="rounded bg-[var(--bg-card)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">
-            {LEVEL_LABEL[content.complexity]}
-          </span>
-          {content.source === 'youtube' && (
-            <span className="rounded bg-[var(--bg-card)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">
-              vía YouTube
-            </span>
-          )}
-        </div>
-
-        <h1 className="text-xl font-bold text-[var(--text-primary)]">{content.title}</h1>
-
-        {content.description && (
-          <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-            {content.description}
-          </p>
-        )}
-      </div>
-
-      {/* Visor */}
-      <ContentViewer
-        externalId={content.external_id}
+    <>
+      <DetailHead
+        crumbs={[
+          { label: 'Inicio', href: '/contenido' },
+          { label: product.name, href: courseHref },
+          { label: content.title },
+        ]}
         title={content.title}
-        type={content.type}
-        source={content.source}
-      />
-
-      {/* Marca como visto tras permanencia mínima; muestra la felicitación
-          solo en la visita que completa el 100% del curso */}
-      <ViewedTracker contentId={content.id} productName={product.name} />
-
-      {/* Navegación inferior */}
-      <div className="grid grid-cols-1 gap-3 border-t border-[var(--border)] pt-5 sm:grid-cols-2">
-        <Link
-          href={`/contenido/${slug}?nivel=${content.complexity}`}
-          className="group flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-3 transition-colors hover:border-[var(--accent)] hover:bg-[var(--bg-card)]"
-        >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-card)] text-[var(--text-secondary)] transition-transform duration-200 group-hover:-translate-x-0.5">
-            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M19 12H5M12 19l-7-7 7-7" />
-            </svg>
-          </span>
-          <div className="min-w-0">
-            <p className="text-xs text-[var(--text-muted)]">Volver a</p>
-            <p className="truncate text-sm font-medium text-[var(--text-primary)]">{product.name}</p>
-          </div>
-        </Link>
-
-        {nextContent ? (
-          <Link
-            href={`/contenido/${slug}/${nextContent.id}`}
-            className="group flex items-center justify-between gap-3 rounded-xl border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-4 py-3 transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent)]/15"
-          >
-            <div className="min-w-0">
-              <p className="text-xs text-[var(--accent)]">Siguiente</p>
-              <p className="truncate text-sm font-medium text-[var(--text-primary)]">{nextContent.title}</p>
-            </div>
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-card)] text-[var(--accent)] transition-transform duration-200 group-hover:translate-x-0.5">
-              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M5 12h14M12 5l7 7-7 7" />
-              </svg>
-            </span>
-          </Link>
-        ) : nextLevel ? (
-          <Link
-            href={`/contenido/${slug}?nivel=${nextLevel}`}
-            className="group flex items-center justify-between gap-3 rounded-xl border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-4 py-3 transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent)]/15"
-          >
-            <div className="min-w-0">
-              <p className="text-xs text-[var(--accent)]">Siguiente nivel</p>
-              <p className="truncate text-sm font-medium text-[var(--text-primary)]">{LEVEL_LABEL[nextLevel]}</p>
-            </div>
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-card)] text-[var(--accent)] transition-transform duration-200 group-hover:translate-x-0.5">
-              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M5 12h14M12 5l7 7-7 7" />
-              </svg>
-            </span>
-          </Link>
-        ) : (
-          <div className="flex items-center gap-3 rounded-xl border border-[var(--success)]/30 bg-[var(--success)]/10 px-4 py-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-card)] text-[var(--success)]">
-              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M20 6 9 17l-5-5" />
-              </svg>
-            </span>
-            <div className="min-w-0">
-              <p className="text-xs text-[var(--success)]">Llegaste al final</p>
-              <p className="truncate text-sm font-medium text-[var(--text-primary)]">Completaste todo {product.name}</p>
-            </div>
-          </div>
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <Chip tone="neutral" icon={<TypeIcon type={content.type} size={12} />}>
+            {typeLabel(content.type)}
+          </Chip>
+          <Chip tone="neutral">Nivel {LEVEL_LABEL[content.complexity].toLowerCase()}</Chip>
+          {content.source === 'youtube' && <Chip tone="neutral">Vía YouTube</Chip>}
+        </div>
+        {content.description && (
+          <p className="body-lg m-0 max-w-3xl text-[var(--text-secondary)]">{content.description}</p>
         )}
+      </DetailHead>
+
+      <div className="page-body" style={{ gap: 24, maxWidth: 1104 }}>
+        <ContentViewer
+          externalId={content.external_id}
+          title={content.title}
+          type={content.type}
+          source={content.source}
+        />
+
+        {/* Marca como visto tras permanencia mínima; muestra la felicitación
+            solo en la visita que completa el 100% del curso. La key reinicia
+            el estado al pasar de un material a otro. */}
+        <ViewedTracker
+          key={content.id}
+          contentId={content.id}
+          productId={product.id}
+          productName={product.name}
+        />
+
+        <nav
+          aria-label="Navegación del curso"
+          className="grid grid-cols-1 gap-3 border-t border-[var(--border-default)] pt-6 sm:grid-cols-2"
+        >
+          <Link href={courseHref} className={`${NAV_CARD} border-[var(--border-default)] hover:border-[var(--border-strong)]`}>
+            <ArrowLeft width={20} height={20} aria-hidden="true" className="shrink-0 text-[var(--icon-muted)]" />
+            <span className="flex min-w-0 flex-col">
+              <span className="body-md text-[var(--text-secondary)]">Volver al curso</span>
+              <span className="body-lg-semibold truncate text-[var(--text-primary)]">{product.name}</span>
+            </span>
+          </Link>
+
+          {nextContent || nextLevel ? (
+            <Link
+              href={nextContent ? `/contenido/${slug}/${nextContent.id}` : `/contenido/${slug}?nivel=${nextLevel}`}
+              className={`${NAV_CARD} justify-between border-[var(--primary-border)] hover:border-[var(--color-primary)]`}
+            >
+              <span className="flex min-w-0 flex-col">
+                <span className="body-md aw-brand-text">{nextContent ? 'Siguiente material' : 'Siguiente nivel'}</span>
+                <span className="body-lg-semibold truncate text-[var(--text-primary)]">
+                  {nextContent ? nextContent.title : LEVEL_LABEL[nextLevel!]}
+                </span>
+              </span>
+              <ArrowRight width={20} height={20} aria-hidden="true" className="shrink-0 aw-brand-text" />
+            </Link>
+          ) : (
+            <Alert tone="success" title="Llegaste al final del curso">
+              Este es el último material de {product.name}.
+            </Alert>
+          )}
+        </nav>
       </div>
-    </div>
+    </>
   )
 }

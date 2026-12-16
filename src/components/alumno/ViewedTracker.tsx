@@ -1,87 +1,62 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { markContentViewed } from '@/app/actions/progress'
 import { FelicitacionCurso } from '@/components/alumno/FelicitacionCurso'
+import { Toast } from '@/components/wara/Toast'
 
 // Permanencia mínima antes de marcar el contenido como visto
 const DWELL_MS = 10_000
-// Duración del toast de confirmación
+// Duración del toast de confirmación (WARA.md §8: 3 s)
 const TOAST_MS = 3_000
 
+/**
+ * Marca el material como visto tras la permanencia mínima. Quien lo usa le
+ * pasa `key={contentId}`: al cambiar de material se monta de cero, así que no
+ * hace falta reiniciar el estado a mano.
+ */
 export function ViewedTracker({
   contentId,
+  productId,
   productName,
 }: {
   contentId: string
+  productId: string
   productName: string
 }) {
   const [justCompleted, setJustCompleted] = useState(false)
   const [showToast, setShowToast] = useState(false)
-  const firedRef = useRef(false)
 
   useEffect(() => {
-    firedRef.current = false
-    setJustCompleted(false)
-    setShowToast(false)
-
-    let toastTimer: ReturnType<typeof setTimeout> | undefined
-
+    let cancelled = false
     const dwellTimer = setTimeout(async () => {
-      if (firedRef.current) return
-      firedRef.current = true
-      const { justCompleted } = await markContentViewed(contentId)
-      if (justCompleted) {
-        setJustCompleted(true)
-      } else {
-        setShowToast(true)
-        toastTimer = setTimeout(() => setShowToast(false), TOAST_MS)
-      }
+      const result = await markContentViewed(contentId)
+      if (cancelled) return
+      if (result.justCompleted) setJustCompleted(true)
+      else setShowToast(true)
     }, DWELL_MS)
 
     return () => {
+      cancelled = true
       clearTimeout(dwellTimer)
-      if (toastTimer) clearTimeout(toastTimer)
     }
   }, [contentId])
 
+  useEffect(() => {
+    if (!showToast) return
+    const t = setTimeout(() => setShowToast(false), TOAST_MS)
+    return () => clearTimeout(t)
+  }, [showToast])
+
   return (
     <>
-      {/* Confirmación discreta de "visto" (lectores de pantalla incluidos) */}
-      <div aria-live="polite" className="sr-only">
-        {showToast || justCompleted ? 'Contenido marcado como visto' : ''}
-      </div>
-
-      <div
-        aria-hidden={!showToast}
-        className={[
-          'fixed bottom-24 md:bottom-8 left-1/2 z-50 -translate-x-1/2',
-          'flex items-center gap-2 rounded-full border border-[var(--success)]/30',
-          'bg-[var(--bg-card)] px-4 py-2 text-sm text-[var(--text-primary)] shadow-lg',
-          'transition-all duration-300 ease-out',
-          showToast
-            ? 'opacity-100 translate-y-0'
-            : 'pointer-events-none opacity-0 translate-y-2',
-        ].join(' ')}
-      >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="var(--success)"
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M20 6L9 17l-5-5" />
-        </svg>
-        Marcado como visto
-      </div>
-
-      {justCompleted && <FelicitacionCurso productName={productName} />}
+      <Toast
+        open={showToast}
+        title="Material visto"
+        message="Lo sumamos a tu avance del curso."
+        onClose={() => setShowToast(false)}
+      />
+      {justCompleted && <FelicitacionCurso productId={productId} productName={productName} />}
     </>
   )
 }

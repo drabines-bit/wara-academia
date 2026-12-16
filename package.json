@@ -14,7 +14,6 @@
     "@vercel/analytics": "^2.0.1",
     "@waragps/design-system": "^1.0.0",
     "clsx": "^2.1.1",
-    "framer-motion": "^12.40.0",
     "iconoir-react": "^7.12.2",
     "next": "16.2.9",
     "pdf-lib": "^1.17.1",

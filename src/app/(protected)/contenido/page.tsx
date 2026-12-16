@@ -8,6 +8,7 @@ import { getWelcomeSettings } from '@/lib/onboarding'
 import { ArrowRight, BookStack, WarningTriangle } from 'iconoir-react'
 import { Chip } from '@/components/wara/Chip'
 import { buttonLook } from '@/components/wara/Button'
+import { PageHead } from '@/components/wara/PageHead'
 
 const LEVEL_ORDER: Record<string, number> = { basico: 0, intermedio: 1, avanzado: 2 }
 const LEVEL_LABEL: Record<string, string> = {
@@ -315,17 +316,5 @@ export default async function ContenidoPage() {
         <NewsPreview items={latestNews ?? []} />
       </div>
     </>
-  )
-}
-
-/** Encabezado de página del AppShell: título 24px Bold + bajada (WARA.md §11) */
-function PageHead({ title, subtitle }: { title: string; subtitle: string }) {
-  return (
-    <div className="page-head">
-      <div className="page-head-txt">
-        <h1 className="page-title">{title}</h1>
-        <p className="page-sub m-0">{subtitle}</p>
-      </div>
-    </div>
   )
 }

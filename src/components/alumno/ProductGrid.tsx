@@ -3,41 +3,12 @@ import { ArrowRight, Check, Clock, Lock } from 'iconoir-react'
 import type { Product } from '@/types/database'
 import { Chip } from '@/components/wara/Chip'
 import { buttonLook } from '@/components/wara/Button'
+import { ProgressBar } from '@/components/wara/ProgressBar'
 
 type ProgressMap = Record<string, { total: number; viewed: number }>
 
 const CARD =
   'flex h-full flex-col gap-4 rounded-[var(--radius-l)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-5'
-
-function ProgressBar({ viewed, total, complete }: { viewed: number; total: number; complete: boolean }) {
-  const pct = total > 0 ? Math.round((viewed / total) * 100) : 0
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="body-md flex items-center justify-between text-[var(--text-secondary)]">
-        <span>
-          {viewed} de {total} materiales vistos
-        </span>
-        <span className="font-semibold tabular-nums text-[var(--text-primary)]">{pct}%</span>
-      </div>
-      <div
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={pct}
-        aria-label="Avance del curso"
-        className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--tb-skel)]"
-      >
-        <div
-          className="h-full rounded-full"
-          style={{
-            width: `${pct}%`,
-            background: complete ? 'var(--color-success)' : 'var(--color-primary)',
-          }}
-        />
-      </div>
-    </div>
-  )
-}
 
 /**
  * Grilla de cursos del inicio del alumno.
@@ -111,7 +82,7 @@ export function ProductGrid({
               )}
 
               {total > 0 ? (
-                <ProgressBar viewed={viewed} total={total} complete={isComplete} />
+                <ProgressBar viewed={viewed} total={total} label={`Avance de ${product.name}`} />
               ) : (
                 <p className="body-md m-0 flex items-start gap-2 rounded-[var(--radius-m)] bg-[var(--bg-sunken)] px-3 py-2.5 text-[var(--text-secondary)]">
                   <Clock width={16} height={16} aria-hidden="true" className="mt-px shrink-0" />
