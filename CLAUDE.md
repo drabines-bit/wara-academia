@@ -34,9 +34,21 @@ src/app/
   page.tsx         → redirect según sesión/perfil
 ```
 
+## Design system (Wara)
+La UI usa `@waragps/design-system` (HTML + clases, sin componentes React). Guía normativa:
+@node_modules/@waragps/design-system/docs/agentes/WARA.md
+
+- CSS del paquete importado en `src/app/layout.tsx` **antes** de `globals.css`. Inter por `next/font`.
+- `postcss-strip-remote-fonts.cjs` quita los `@import` de Google Fonts del CSS del paquete (v1.0.0 rompe el build de Turbopack sin esto).
+- Las clases Wara no están en ningún `@layer`: le ganan a las utilidades de Tailwind en el mismo elemento. Layout con wrappers o `style`.
+- Fugas conocidas: no usar el elemento `<footer>` (el paquete le aplica estilos globales); la utilidad `overline` de Tailwind choca con `.overline` (neutralizada en `globals.css`).
+- Componentes propios sobre el sistema: `src/components/wara/` (Button, TextField, Alert, Chip, ThemeToggle) y `src/components/shell/` (AppShell, menú, nav mobile).
+- Pantallas no migradas usan alias heredados (`--accent`, `--bg-card`, `--border`…) definidos en `globals.css` y `LegacyContainer`; se borran cuando termine la migración.
+
 ## Temas
-4 temas via `data-theme="1|2|3|4"` en `<html>`. Variables CSS en `globals.css`.
-localStorage key: `wara-theme`. Sync con `profiles.preferred_theme` en Supabase.
+Claro (default) y oscuro: `data-theme="light|dark"` en `<html>`. Lógica en `src/lib/theme.ts`.
+`profiles.preferred_theme` sigue siendo entero: 4 = claro, cualquier otro = oscuro (se guarda 1).
+localStorage key: `wara-theme`.
 
 ## Idioma
 Toda la UI en español (Argentina). `lang="es-AR"` en el html root.
@@ -46,10 +58,8 @@ Toda la UI en español (Argentina). `lang="es-AR"` en el html root.
 - Estados: `pending` | `approved` | `rejected`
 - Admins se siembran a mano (ver SETUP.md). No hay UI de alta de admin.
 
-## Sprints
-- Sprint 0 ✅ Infra y andamiaje
-- Sprint 1 Auth completa (login, registro, emails, aprobación)
-- Sprint 2 Panel admin (CRUD productos, contenidos, usuarios)
-- Sprint 3 Vista alumno (navegación producto → nivel → contenido)
-- Sprint 4 Selector de temas + embed Spotify
-- Sprint 5 Endurecimiento y producción
+## Sprints del rediseño (Wara Design System)
+- Sprint 1 ✅ Base del sistema, AppShell, pantallas de acceso y bienvenida (`/contenido`)
+- Sprint 2 Navegación de cursos: producto → nivel → contenido, visor, felicitación, certificado (sacar `framer-motion`)
+- Sprint 3 Resto del alumno: novedades, perfil, notificaciones, botones flotantes, error/404
+- Sprint 4 Panel de administración (AppShell admin, listados, formularios con barra de guardado) y borrar alias heredados

@@ -1,72 +1,39 @@
 @import "tailwindcss";
 
-/* ─── Tema 1: Oscuro profundo (default) ─────────────────────────────────────── */
+/* ─── Wara Design System ──────────────────────────────────────────────────────
+   Tokens y componentes vienen de @waragps/design-system, importado en
+   layout.tsx antes de este archivo. Hay dos temas: claro (default) y
+   data-theme="dark". Guía normativa: node_modules/@waragps/design-system/
+   docs/agentes/WARA.md                                                        */
+
+/* Inter self-hosted vía next/font (la variable --font-inter vive en <html>) */
 :root,
-[data-theme="1"] {
-  --bg-base: #0d0f14;
-  --bg-surface: #161a22;
-  --bg-card: #1e2330;
-  --border: #2a3040;
-  --text-primary: #e8eaf0;
-  --text-secondary: #8a90a0;
-  --text-muted: #828b9e;
-  --accent: #3b82f6;
-  --accent-hover: #2563eb;
-  --accent-fg: #ffffff;
-  --success: #22c55e;
-  --warning: #f59e0b;
-  --danger: #ef4444;
+[data-theme] {
+  --font-sans: var(--font-inter), 'Inter', -apple-system, 'Helvetica Neue', Arial, sans-serif;
 }
 
-/* ─── Tema 2: Azul noche ─────────────────────────────────────────────────────── */
-[data-theme="2"] {
-  --bg-base: #07111f;
-  --bg-surface: #0d1e35;
-  --bg-card: #132a4a;
-  --border: #1d3a5f;
-  --text-primary: #dce8f5;
-  --text-secondary: #7a9abb;
-  --text-muted: #7896b4;
-  --accent: #38bdf8;
-  --accent-hover: #0ea5e9;
-  --accent-fg: #0a1929;
-  --success: #34d399;
-  --warning: #fbbf24;
-  --danger: #f87171;
+/* ─── Alias heredados → tokens Wara ─────────────────────────────────────────
+   Las pantallas que todavía no se migraron usan estos nombres. Apuntan a
+   tokens del sistema para que tomen la paleta Wara sin romperse.
+   Se eliminan cuando la última pantalla esté migrada (sprint 4).             */
+:root,
+[data-theme] {
+  --bg-card: var(--bg-sunken);
+  --border: var(--border-default);
+  --text-muted: var(--text-secondary);
+  --accent: var(--primary-500);
+  --accent-hover: var(--primary-600);
+  --accent-fg: var(--text-inverse);
+  --success: var(--success-600);
+  --warning: var(--warning-600);
+  --danger: var(--danger-500);
 }
-
-/* ─── Tema 3: Verde bosque oscuro ────────────────────────────────────────────── */
-[data-theme="3"] {
-  --bg-base: #080f0a;
-  --bg-surface: #0f1a11;
-  --bg-card: #162419;
-  --border: #243b27;
-  --text-primary: #d4ede0;
-  --text-secondary: #7aaa88;
-  --text-muted: #6d987c;
-  --accent: #4ade80;
-  --accent-hover: #22c55e;
-  --accent-fg: #052010;
-  --success: #86efac;
-  --warning: #fde68a;
-  --danger: #fca5a5;
-}
-
-/* ─── Tema 4: Gris neutro claro ─────────────────────────────────────────────── */
-[data-theme="4"] {
-  --bg-base: #f1f3f7;
-  --bg-surface: #ffffff;
-  --bg-card: #ffffff;
-  --border: #d1d8e4;
-  --text-primary: #1a2030;
-  --text-secondary: #4a5568;
-  --text-muted: #5e6d84;
-  --accent: #3b82f6;
-  --accent-hover: #2563eb;
-  --accent-fg: #ffffff;
-  --success: #16a34a;
-  --warning: #d97706;
-  --danger: #dc2626;
+[data-theme="dark"] {
+  --accent: var(--primary-400);
+  --accent-hover: var(--primary-500);
+  --success: var(--success-300);
+  --warning: var(--warning-300);
+  --danger: var(--danger-300);
 }
 
 /* ─── Escala de z-index semántica ────────────────────────────────────────────── */
@@ -79,7 +46,7 @@
   --z-tooltip: 70;
 }
 
-/* ─── Tokens de Tailwind ─────────────────────────────────────────────────────── */
+/* ─── Tokens de Tailwind (pantallas heredadas) ───────────────────────────────── */
 @theme inline {
   --color-bg-base: var(--bg-base);
   --color-bg-surface: var(--bg-surface);
@@ -106,11 +73,210 @@ body {
   min-height: 100%;
   background-color: var(--bg-base);
   color: var(--text-primary);
-  font-family: system-ui, -apple-system, sans-serif;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 21px;
 }
 
-/* ─── Scrollbar (temas oscuros) ─────────────────────────────────────────────── */
+/* ─── Puente obligatorio de estados (WARA.md §10.0, v1.0.0) ─────────────────
+   .input-field, Radio, Checkbox y Switch solo pintan hover/foco con clases
+   is-*; sin esto el foco de teclado es invisible.                            */
+.input-field:not(.is-disabled):not(.is-invalid):not(.is-focused):hover {
+  border-color: var(--neutral-300);
+}
+.input-field:not(.is-disabled):not(.is-invalid):focus-visible {
+  border-color: var(--dg-primary);
+  border-width: 2px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dg-primary) 20%, transparent);
+}
+.form-control-row:has(> input:focus-visible) > .form-control-radio,
+.form-control-row:has(> input:focus-visible) > .form-control-checkbox,
+.switch:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dg-primary) 25%, transparent);
+}
+.form-control-checkbox:not(.is-checked) .form-control-check {
+  visibility: hidden;
+}
+/* Foco visible en botones y links del sistema */
+.btn:focus-visible,
+.aw-link:focus-visible,
+.aw-card-link:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--btn-color, var(--dg-primary)) 38%, transparent);
+}
+
+/* Choque de nombres: Tailwind tiene la utilidad `overline` (text-decoration)
+   y Wara usa .overline para títulos de sección. Gana la de Wara.           */
+.overline {
+  text-decoration-line: none;
+}
+
+/* El ícono de un botón no se achica cuando el label es largo */
+.btn .icon-glyph {
+  flex-shrink: 0;
+}
+
+/* Link de texto (terciario) */
+.aw-link {
+  color: var(--text-brand);
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: var(--radius-xs);
+}
+.aw-link:hover {
+  text-decoration: underline;
+}
+[data-theme="dark"] .aw-link {
+  color: var(--primary-300);
+}
+/* Texto de marca (links, "Ver curso"): en oscuro sube al paso 300 */
+.aw-brand-text {
+  color: var(--text-brand);
+}
+[data-theme="dark"] .aw-brand-text {
+  color: var(--primary-300);
+}
+/* Card que es un link entero */
+.aw-card-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* ─── AppShell: ajustes para la app real ─────────────────────────────────────
+   El .shell del paquete viene armado como marco de vista previa
+   (min-width 1440, borde, radio, overflow hidden). Acá: página completa, el
+   documento hace scroll y header + menú quedan fijos con sticky.             */
+.shell.app-shell {
+  min-width: 0;
+  min-height: 100dvh;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+.app-shell .shell-header {
+  position: sticky;
+  top: 0;
+}
+.app-shell .shell-brand img {
+  display: block;
+  width: 110px;
+  height: 30px;
+}
+.app-shell .shell-body {
+  align-items: flex-start;
+}
+.app-shell .shell-side {
+  position: sticky;
+  top: 64px;
+  height: calc(100dvh - 64px);
+  align-self: flex-start;
+}
+.app-shell .shell-nav {
+  max-height: 100%;
+  overflow-y: auto;
+}
+.app-shell .shell-main {
+  min-height: calc(100dvh - 64px);
+}
+.app-shell .app-content {
+  flex: 1;
+}
+.app-shell .shell-pop-item svg {
+  flex-shrink: 0;
+}
+
+/* Barra de navegación inferior (solo mobile) — composición propia: el
+   AppShell del sistema no define comportamiento por debajo de 768px.      */
+.app-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .app-shell .shell-side,
+  .app-shell .shell-sep,
+  .app-shell .shell-user-txt,
+  .app-shell .shell-user > .shell-user-chevron {
+    display: none;
+  }
+  .app-shell .shell-header {
+    padding: 0 12px;
+  }
+  .app-shell .shell-brand {
+    gap: 10px;
+  }
+  .app-shell .shell-brand img {
+    width: 88px;
+    height: 24px;
+  }
+  .app-shell .shell-tools {
+    gap: 8px;
+  }
+  .app-shell .shell-user {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+  .app-shell .shell-avatar {
+    width: 36px;
+    height: 36px;
+    font-size: 14px;
+  }
+  .app-shell .shell-pop {
+    position: fixed;
+    top: 60px;
+    left: 12px;
+    right: 12px;
+    width: auto !important;
+  }
+  .app-shell .shell-main {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+  .app-shell .page-head {
+    height: auto;
+    min-height: 0;
+    padding: 20px 16px;
+  }
+  .app-shell .page-body {
+    padding: 20px 16px 32px;
+  }
+
+  .app-bottom-nav {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    height: calc(64px + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--bg-surface);
+    border-top: 1px solid var(--border-default);
+  }
+  .app-bottom-nav a {
+    flex: 1;
+    min-height: 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    font-size: 11px;
+    line-height: 17px;
+    color: var(--text-secondary);
+    text-decoration: none;
+  }
+  .app-bottom-nav a[aria-current="page"] {
+    color: var(--color-primary);
+    font-weight: 600;
+  }
+  [data-theme="dark"] .app-bottom-nav a[aria-current="page"] {
+    color: var(--primary-300);
+  }
+}
+
+/* ─── Scrollbar ─────────────────────────────────────────────────────────────── */
 ::-webkit-scrollbar {
   width: 6px;
 }
@@ -118,11 +284,11 @@ body {
   background: var(--bg-surface);
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--border);
+  background: var(--border-default);
   border-radius: 3px;
 }
 
-/* ─── Keyframe animations ────────────────────────────────────────────────────── */
+/* ─── Keyframes (pantallas heredadas: perfil y admin) ──────────────────────── */
 @keyframes fade-up {
   from { opacity: 0; transform: translateY(14px); }
   to   { opacity: 1; transform: translateY(0);    }
@@ -149,12 +315,6 @@ body {
   100% { transform: translate(-50%, -50%) scale(1.75); opacity: 0; }
 }
 
-/* ─── Input focus glow ───────────────────────────────────────────────────────── */
-input:focus {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
-  transition: box-shadow 0.15s ease;
-}
-
 /* ─── Command palette (native <dialog>, animado con @starting-style) ────────── */
 .cmdk-dialog {
   margin: 8svh auto auto auto;
@@ -170,7 +330,7 @@ input:focus {
   transform: translateY(0) scale(1);
 }
 .cmdk-dialog::backdrop {
-  background: rgba(3, 5, 10, 0.55);
+  background: var(--bg-overlay);
   transition: opacity 0.16s ease;
   opacity: 1;
 }

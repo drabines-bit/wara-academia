@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { AuthCard } from '@/components/auth/AuthCard'
 import { ResetPasswordForm } from '@/components/auth/ResetPasswordForm'
+import { AuthFrame } from '@/components/auth/AuthFrame'
 
 export const metadata: Metadata = { title: 'Nueva contraseña' }
 
@@ -17,12 +18,10 @@ export default async function ResetPage() {
   if (!user) redirect('/login')
 
   return (
-    <main className="flex min-h-screen items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md">
-        <AuthCard title="Nueva contraseña">
-          <ResetPasswordForm />
-        </AuthCard>
-      </div>
-    </main>
+    <AuthFrame>
+      <AuthCard title="Contraseña nueva" subtitle="Elegí una contraseña nueva para tu cuenta.">
+        <ResetPasswordForm />
+      </AuthCard>
+    </AuthFrame>
   )
 }

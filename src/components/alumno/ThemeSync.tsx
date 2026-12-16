@@ -1,14 +1,12 @@
 'use client'
 
 import { useEffect } from 'react'
+import { applyThemeMode, themeModeFromPreference } from '@/lib/theme'
 
+/** Alinea el tema del navegador con la preferencia guardada en el perfil */
 export function ThemeSync({ theme }: { theme: number }) {
   useEffect(() => {
-    const t = String(theme)
-    document.documentElement.setAttribute('data-theme', t)
-    try {
-      localStorage.setItem('wara-theme', t)
-    } catch {}
+    applyThemeMode(themeModeFromPreference(theme))
   }, [theme])
 
   return null

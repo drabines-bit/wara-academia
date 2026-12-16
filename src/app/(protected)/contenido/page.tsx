@@ -5,6 +5,9 @@ import { ProductGrid } from '@/components/alumno/ProductGrid'
 import { ContentSearch, type SearchItem } from '@/components/alumno/ContentSearch'
 import { NewsPreview } from '@/components/alumno/NewsPreview'
 import { getWelcomeSettings } from '@/lib/onboarding'
+import { ArrowRight, BookStack, WarningTriangle } from 'iconoir-react'
+import { Chip } from '@/components/wara/Chip'
+import { buttonLook } from '@/components/wara/Button'
 
 const LEVEL_ORDER: Record<string, number> = { basico: 0, intermedio: 1, avanzado: 2 }
 const LEVEL_LABEL: Record<string, string> = {
@@ -19,7 +22,7 @@ const TYPE_LABEL: Record<string, string> = {
   otro: 'Descargable',
 }
 
-export const metadata: Metadata = { title: 'Inicio — Academia WARA GPS' }
+export const metadata: Metadata = { title: 'Inicio' }
 
 export const dynamic = 'force-dynamic'
 
@@ -162,30 +165,24 @@ export default async function ContenidoPage() {
 
   if (!products?.length) {
     return (
-      <div className="flex flex-col items-center justify-center py-24 text-center">
-        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--bg-card)]">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="26"
-            height="26"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="animate-float text-[var(--text-muted)]"
-          >
-            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
-          </svg>
+      <>
+        <PageHead
+          title={firstName ? `Hola, ${firstName}` : 'Tus cursos'}
+          subtitle="Acá vas a encontrar los cursos de los productos WARA que tenés contratados."
+        />
+        <div className="page-body">
+          <div className="flex flex-col items-center gap-3 rounded-[var(--radius-l)] border border-dashed border-[var(--border-default)] px-6 py-16 text-center">
+            <BookStack width={24} height={24} aria-hidden="true" className="text-[var(--icon-muted)]" />
+            <h2 className="body-xl-semibold m-0 text-[var(--text-primary)]">
+              Todavía no hay cursos disponibles
+            </h2>
+            <p className="body-lg m-0 max-w-md text-[var(--text-secondary)]">
+              Estamos preparando el material. Te avisamos por notificación apenas se publique el
+              primer curso para tu cuenta.
+            </p>
+          </div>
         </div>
-        <p className="text-[var(--text-muted)]">
-          Todavía no hay capacitaciones disponibles.
-        </p>
-        <p className="mt-1 text-xs text-[var(--text-muted)]">
-          Volvé más tarde o contactate con tu administrador.
-        </p>
-      </div>
+      </>
     )
   }
 
@@ -203,108 +200,132 @@ export default async function ContenidoPage() {
   if (mandatoryPending) {
     const welcome = await getWelcomeSettings()
     const restProducts = products.filter((p) => !p.is_mandatory)
+    const welcomeTitle = firstName
+      ? `${welcome.title.replace(/!$/, '')}, ${firstName}!`
+      : welcome.title
 
     return (
-      <div className="flex flex-col gap-8">
-        {/* Bienvenida */}
-        <div className="max-w-2xl">
-          <h1 className="animate-fade-up text-2xl font-bold text-[var(--text-primary)]">
-            {firstName ? `${welcome.title.replace(/!$/, '')}, ${firstName}!` : welcome.title}
-          </h1>
-          <div className="animate-fade-up-delayed mt-3 flex flex-col gap-3">
+      <>
+        <PageHead
+          title={welcomeTitle}
+          subtitle="Antes de empezar, completá el curso obligatorio."
+        />
+        <div className="page-body" style={{ gap: 32 }}>
+          {/* Texto de bienvenida (se edita en Admin › Pantalla de bienvenida) */}
+          <section
+            aria-label="Bienvenida"
+            className="flex max-w-3xl flex-col gap-3 rounded-[var(--radius-l)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-6 py-5"
+          >
             {welcome.body.split(/\n\s*\n/).map((paragraph, i) => (
-              <p key={i} className="text-sm leading-relaxed text-[var(--text-secondary)]">
+              <p key={i} className="body-lg m-0 text-[var(--text-secondary)]">
                 {paragraph}
               </p>
             ))}
-          </div>
-        </div>
+          </section>
 
-        {/* Curso obligatorio */}
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center gap-2">
-            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-              Tu primer paso
-            </h2>
-            <span className="rounded-full bg-[var(--warning)]/15 px-2 py-0.5 text-xs font-medium text-[var(--warning)]">
-              Obligatorio
-            </span>
-          </div>
-          <ProductGrid
-            products={mandatoryProducts}
-            progressByProduct={progressByProduct}
-          />
-        </div>
-
-        {/* Resto bloqueado */}
-        {restProducts.length > 0 && (
-          <div className="flex flex-col gap-3">
-            <h2 className="text-sm font-semibold text-[var(--text-muted)]">
-              Estos cursos se desbloquean al completar el curso obligatorio
-            </h2>
+          {/* Curso obligatorio */}
+          <section aria-labelledby="primer-paso" className="flex flex-col gap-4">
+            <div className="flex items-center gap-3">
+              <h2 id="primer-paso" className="overline m-0">
+                Tu primer paso
+              </h2>
+              <Chip tone="warning" icon={<WarningTriangle width={12} height={12} />}>
+                Obligatorio
+              </Chip>
+            </div>
             <ProductGrid
-              products={restProducts}
+              products={mandatoryProducts}
               progressByProduct={progressByProduct}
-              locked
+              cta="Empezar curso"
             />
-          </div>
-        )}
-      </div>
+          </section>
+
+          {/* Resto bloqueado */}
+          {restProducts.length > 0 && (
+            <section aria-labelledby="bloqueados" className="flex flex-col gap-4">
+              <div className="flex flex-col gap-1">
+                <h2 id="bloqueados" className="overline m-0">
+                  Próximos cursos
+                </h2>
+                <p className="body-md m-0 text-[var(--text-secondary)]">
+                  Se habilitan cuando completes el curso obligatorio.
+                </p>
+              </div>
+              <ProductGrid products={restProducts} progressByProduct={progressByProduct} locked />
+            </section>
+          )}
+        </div>
+      </>
     )
   }
 
+  const continueLook = buttonLook({ variant: 'fill', color: 'primary', size: 'l', height: 44 })
+
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="animate-fade-up text-2xl font-bold text-[var(--text-primary)]">
-          {firstName ? `Hola, ${firstName}` : 'Tus capacitaciones'}
-        </h1>
-        <p className="animate-fade-up-delayed mt-1 text-sm text-[var(--text-secondary)]">
-          {firstName
+    <>
+      <PageHead
+        title={firstName ? `Hola, ${firstName}` : 'Tus cursos'}
+        subtitle={
+          firstName
             ? '¿Sobre qué querés aprender hoy?'
-            : 'Seleccioná un curso para ver el material disponible.'}
-        </p>
-      </div>
-
-      <NewsPreview items={latestNews ?? []} />
-
-      {searchItems.length > 0 && <ContentSearch items={searchItems} />}
-
-      {continueTarget && (
-        <Link
-          href={continueTarget.href}
-          className="group flex items-center justify-between gap-4 rounded-xl border border-[var(--accent)]/30 bg-[var(--accent)]/5 px-4 py-3.5 transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent)]/10"
-        >
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-[var(--accent)]">
-              Continuar donde dejaste
-            </p>
-            <p className="mt-0.5 truncate font-medium text-[var(--text-primary)]">
-              {continueTarget.title}
-            </p>
-            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-              {continueTarget.productName} · {continueTarget.levelLabel}
-            </p>
-          </div>
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="shrink-0 text-[var(--accent)] transition-transform duration-150 group-hover:translate-x-0.5"
-            aria-hidden="true"
+            : 'Elegí un curso para ver el material disponible.'
+        }
+      />
+      <div className="page-body" style={{ gap: 32 }}>
+        {continueTarget && (
+          <Link
+            href={continueTarget.href}
+            className="aw-card-link flex flex-col gap-4 rounded-[var(--radius-l)] border border-[var(--primary-border)] bg-[var(--bg-surface)] px-6 py-5 sm:flex-row sm:items-center sm:justify-between"
           >
-            <path d="M5 12h14M12 5l7 7-7 7" />
-          </svg>
-        </Link>
-      )}
+            <span className="flex min-w-0 flex-col gap-1">
+              <span className="overline">Continuar donde dejaste</span>
+              <span className="body-xl-semibold truncate text-[var(--text-primary)]">
+                {continueTarget.title}
+              </span>
+              <span className="body-md text-[var(--text-secondary)]">
+                {continueTarget.productName} · {continueTarget.levelLabel}
+              </span>
+            </span>
+            <span
+              className={continueLook.className}
+              style={{ ...continueLook.style, flexShrink: 0, alignSelf: 'flex-start' }}
+            >
+              <span>Continuar</span>
+              <span className="icon-glyph" aria-hidden="true">
+                <ArrowRight width={20} height={20} />
+              </span>
+            </span>
+          </Link>
+        )}
 
-      <ProductGrid products={products} progressByProduct={progressByProduct} />
+        {searchItems.length > 0 && <ContentSearch items={searchItems} />}
+
+        <section aria-labelledby="mis-cursos" className="flex flex-col gap-4">
+          <div className="flex items-end justify-between gap-4">
+            <h2 id="mis-cursos" className="overline m-0">
+              Tus cursos
+            </h2>
+            <span className="body-md text-[var(--text-secondary)]">
+              {products.length} {products.length === 1 ? 'curso' : 'cursos'}
+            </span>
+          </div>
+          <ProductGrid products={products} progressByProduct={progressByProduct} />
+        </section>
+
+        <NewsPreview items={latestNews ?? []} />
+      </div>
+    </>
+  )
+}
+
+/** Encabezado de página del AppShell: título 24px Bold + bajada (WARA.md §11) */
+function PageHead({ title, subtitle }: { title: string; subtitle: string }) {
+  return (
+    <div className="page-head">
+      <div className="page-head-txt">
+        <h1 className="page-title">{title}</h1>
+        <p className="page-sub m-0">{subtitle}</p>
+      </div>
     </div>
   )
 }

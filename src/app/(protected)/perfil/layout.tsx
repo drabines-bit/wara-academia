@@ -1,5 +1,5 @@
-import { AlumnoNav } from '@/components/alumno/AlumnoNav'
-import { Footer } from '@/components/Footer'
+import { AlumnoShell } from '@/components/shell/AlumnoShell'
+import { LegacyContainer } from '@/components/shell/LegacyContainer'
 
 export default function PerfilLayout({
   children,
@@ -7,12 +7,9 @@ export default function PerfilLayout({
   children: React.ReactNode
 }) {
   return (
-    <div className="min-h-screen flex flex-col">
-      <AlumnoNav />
-      <main className="flex-1 mx-auto w-full max-w-5xl px-4 py-6 pb-24 md:pb-8">
-        {children}
-      </main>
-      <Footer />
-    </div>
+    <AlumnoShell>
+      {/* Temporal: Mi perfil se migra al Wara Design System en el sprint 3 */}
+      <LegacyContainer>{children}</LegacyContainer>
+    </AlumnoShell>
   )
 }

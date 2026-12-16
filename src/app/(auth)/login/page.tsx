@@ -13,7 +13,7 @@ export default async function LoginPage({
   const params = await searchParams
 
   return (
-    <AuthCard title={<TimeGreeting />} subtitle="Ingresá a tu cuenta para continuar.">
+    <AuthCard title={<TimeGreeting />} subtitle="Ingresá para seguir con tu capacitación.">
       <LoginForm
         rechazado={params.rechazado === 'true'}
         passwordActualizado={params.password_actualizado === 'true'}

@@ -8,7 +8,7 @@ export default function OlvideContrasenaPage() {
   return (
     <AuthCard
       title="Recuperar contraseña"
-      subtitle="Te enviamos un link para restablecer tu contraseña."
+      subtitle="Ingresá tu email y te enviamos un link para elegir una contraseña nueva."
     >
       <OlvideMiContraseniaForm />
     </AuthCard>

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { AuthCard } from '@/components/auth/AuthCard'
+import { Alert } from '@/components/wara/Alert'
 
 export const metadata: Metadata = { title: 'Revisá tu email' }
 
@@ -13,32 +14,20 @@ export default async function RegistroEnviadoPage({
   const autoAprobado = aprobado === '1'
 
   return (
-    <AuthCard title="Revisá tu email">
-      <div className="flex flex-col gap-4">
-        <div className="rounded-lg bg-[var(--success)]/10 border border-[var(--success)]/30 px-4 py-4">
-          <p className="text-sm text-[var(--text-primary)]">
-            Te enviamos un email de confirmación. Hacé clic en el link para
-            activar tu cuenta.
-          </p>
-        </div>
-        {autoAprobado ? (
-          <p className="text-sm text-[var(--text-secondary)]">
-            Tu acceso ya está habilitado: apenas confirmes tu email vas a poder
-            ingresar directamente a la Academia.
-          </p>
-        ) : (
-          <p className="text-sm text-[var(--text-secondary)]">
-            Una vez que confirmes tu email, el equipo WARA GPS revisará tu
-            solicitud y te avisaremos cuando tengas acceso.
-          </p>
-        )}
-        <p className="text-sm text-[var(--text-muted)]">
-          ¿No llegó el email? Revisá la carpeta de spam o{' '}
-          <Link
-            href="/registro"
-            className="text-[var(--accent)] hover:underline"
-          >
-            intentá registrarte nuevamente
+    <AuthCard title="Revisá tu email" subtitle="Te enviamos un link para confirmar tu cuenta.">
+      <div className="flex flex-col gap-5">
+        <Alert tone="info" title="Confirmá tu email">
+          Hacé clic en el link del email para activar tu cuenta.
+        </Alert>
+        <p className="body-lg m-0 text-[var(--text-secondary)]">
+          {autoAprobado
+            ? 'Tu acceso ya está habilitado: apenas confirmes el email vas a poder ingresar a la Academia.'
+            : 'Cuando confirmes el email, el equipo WARA GPS revisa tu solicitud y te avisamos por email apenas tengas acceso.'}
+        </p>
+        <p className="body-md m-0 text-[var(--text-secondary)]">
+          ¿No te llegó? Revisá la carpeta de spam o{' '}
+          <Link href="/registro" className="aw-link">
+            volvé a registrarte
           </Link>
           .
         </p>

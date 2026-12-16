@@ -5,7 +5,7 @@ import Link from 'next/link'
 import type { News, NewsCategory } from '@/types/database'
 
 const CATEGORY_LABEL: Record<NewsCategory, string> = {
-  feature: 'Nuevo feature',
+  feature: 'Nueva función',
   producto: 'Nuevo curso',
   empleados: 'Empleados',
   general: 'General',

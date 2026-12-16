@@ -1,7 +1,8 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import Link from 'next/link'
+import { ArrowRight, Search, Xmark } from 'iconoir-react'
 
 export type SearchItem = {
   id: string
@@ -20,8 +21,10 @@ function normalize(s: string) {
   return s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 }
 
+/** Búsqueda de contenidos del inicio: campo con label (44px) + lista de resultados */
 export function ContentSearch({ items }: { items: SearchItem[] }) {
   const [query, setQuery] = useState('')
+  const inputId = useId()
 
   const results = useMemo(() => {
     const q = normalize(query.trim())
@@ -30,111 +33,78 @@ export function ContentSearch({ items }: { items: SearchItem[] }) {
     const tokens = q.split(/\s+/)
     return items
       .filter((item) => {
-        const haystack = normalize(
-          `${item.title} ${item.description ?? ''} ${item.productName}`
-        )
+        const haystack = normalize(`${item.title} ${item.description ?? ''} ${item.productName}`)
         return tokens.every((t) => haystack.includes(t))
       })
       .slice(0, MAX_RESULTS)
   }, [query, items])
 
   return (
-    <div className="flex flex-col gap-3">
-      {/* Input */}
-      <div className="relative">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
-        >
-          <circle cx="11" cy="11" r="8" />
-          <path d="m21 21-4.35-4.35" />
-        </svg>
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') setQuery('')
-          }}
-          placeholder="Buscar un contenido, curso o tema…"
-          aria-label="Buscar contenido por nombre de curso, título o descripción"
-          className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-card)] py-2.5 pl-10 pr-10 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline focus:outline-2 focus:outline-[var(--accent)]"
-        />
-        {query && (
-          <button
-            onClick={() => setQuery('')}
-            aria-label="Limpiar búsqueda"
-            className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] transition-colors"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
+    <section role="search" aria-label="Buscar contenido" className="flex flex-col gap-3">
+      <div className="fb-field">
+        <label className="fb-label" htmlFor={inputId}>
+          Buscar contenido
+        </label>
+        <div className="fb-ctrl">
+          <Search className="is-lead" width={18} height={18} aria-hidden="true" />
+          <input
+            id={inputId}
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setQuery('')
+            }}
+            placeholder="Título, curso o tema"
+            className={`input-field input-outlined has-lead${query ? ' is-filled' : ''}`}
+            style={{ paddingRight: query ? 48 : undefined }}
+            autoComplete="off"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              aria-label="Limpiar búsqueda"
+              className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-[var(--radius-m)] border-0 bg-transparent text-[var(--icon-muted)] hover:text-[var(--text-primary)]"
             >
-              <path d="M18 6 6 18M6 6l12 12" />
-            </svg>
-          </button>
-        )}
+              <Xmark width={18} height={18} aria-hidden="true" />
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Resultados */}
       {results !== null && (
         <div className="flex flex-col gap-2">
-          <p aria-live="polite" className="text-xs text-[var(--text-muted)]">
+          <p aria-live="polite" className="body-md m-0 text-[var(--text-secondary)]">
             {results.length === 0
-              ? `Sin resultados para «${query.trim()}»`
-              : `${results.length} resultado${results.length === 1 ? '' : 's'}`}
+              ? `Sin resultados para «${query.trim()}». Probá con otra palabra o con el nombre del curso.`
+              : `${results.length} ${results.length === 1 ? 'resultado' : 'resultados'}`}
           </p>
 
-          {results.map((item) => (
-            <Link
-              key={item.id}
-              href={`/contenido/${item.productSlug}/${item.id}`}
-              className="group flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-3 transition-colors hover:border-[var(--accent)] hover:bg-[var(--bg-card)]"
-            >
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium text-[var(--text-primary)]">
-                  {item.title}
-                </p>
-                <p className="mt-0.5 truncate text-xs text-[var(--text-muted)]">
-                  {item.productName} · {item.levelLabel} · {item.typeLabel}
-                </p>
-              </div>
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-                className="shrink-0 text-[var(--text-muted)] transition-colors group-hover:text-[var(--accent)]"
-              >
-                <path d="M5 12h14M12 5l7 7-7 7" />
-              </svg>
-            </Link>
-          ))}
+          {results.length > 0 && (
+            <ul className="m-0 list-none overflow-hidden rounded-[var(--radius-l)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-0">
+              {results.map((item) => (
+                <li key={item.id} className="border-b border-[var(--border-default)] last:border-b-0">
+                  <Link
+                    href={`/contenido/${item.productSlug}/${item.id}`}
+                    className="aw-card-link flex min-h-[52px] items-center gap-3 px-4 py-3 hover:bg-[var(--bg-sunken)]"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="body-lg-semibold block truncate text-[var(--text-primary)]">
+                        {item.title}
+                      </span>
+                      <span className="body-md block truncate text-[var(--text-secondary)]">
+                        {item.productName} · {item.levelLabel} · {item.typeLabel}
+                      </span>
+                    </span>
+                    <ArrowRight width={16} height={16} aria-hidden="true" className="shrink-0 text-[var(--icon-muted)]" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
-    </div>
+    </section>
   )
 }

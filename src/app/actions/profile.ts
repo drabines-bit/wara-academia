@@ -3,11 +3,13 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { toSpotifyEmbedUrl } from '@/lib/spotify'
+import { DARK_THEME_VALUE, LIGHT_THEME_VALUE } from '@/lib/theme'
 
 type ActionState = { error?: string; success?: boolean } | undefined
 
+/** Guarda claro (4) u oscuro (1). Ver src/lib/theme.ts */
 export async function updateTheme(theme: number): Promise<void> {
-  if (![1, 2, 3, 4].includes(theme)) return
+  if (theme !== LIGHT_THEME_VALUE && theme !== DARK_THEME_VALUE) return
   const supabase = await createClient()
   const {
     data: { user },

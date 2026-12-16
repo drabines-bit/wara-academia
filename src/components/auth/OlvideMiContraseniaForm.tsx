@@ -2,57 +2,62 @@
 
 import { useActionState } from 'react'
 import Link from 'next/link'
+import { ArrowLeft } from 'iconoir-react'
 import { requestPasswordReset } from '@/app/actions/auth'
-import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
+import { TextField } from '@/components/wara/TextField'
+import { Button, buttonLook } from '@/components/wara/Button'
+import { Alert } from '@/components/wara/Alert'
+
+function BackToLogin() {
+  const look = buttonLook({ variant: 'link', color: 'primary', size: 'm' })
+  return (
+    <Link href="/login" className={look.className} style={{ ...look.style, alignSelf: 'center' }}>
+      <span className="icon-glyph" aria-hidden="true">
+        <ArrowLeft width={16} height={16} />
+      </span>
+      <span>Volver a iniciar sesión</span>
+    </Link>
+  )
+}
 
 export function OlvideMiContraseniaForm() {
-  const [state, action, isPending] = useActionState(
-    requestPasswordReset,
-    undefined
-  )
+  const [state, action, isPending] = useActionState(requestPasswordReset, undefined)
 
   if (state?.success) {
     return (
-      <div className="rounded-lg bg-[var(--success)]/10 border border-[var(--success)]/30 px-4 py-4 text-sm text-[var(--text-primary)]">
-        <p className="font-medium text-[var(--success)] mb-1">Email enviado</p>
-        <p className="text-[var(--text-secondary)]">
-          Si ese email está registrado, vas a recibir un link para restablecer
-          tu contraseña en los próximos minutos.
-        </p>
+      <div className="flex flex-col gap-5">
+        <Alert tone="success" title="Revisá tu email">
+          Si el email está registrado, en unos minutos te llega un link para elegir una
+          contraseña nueva. Si no lo ves, revisá la carpeta de spam.
+        </Alert>
+        <BackToLogin />
       </div>
     )
   }
 
   return (
     <form action={action} className="flex flex-col gap-5">
-      <p className="text-sm text-[var(--text-secondary)]">
-        Ingresá tu email y te enviamos un link para restablecer tu contraseña.
-      </p>
-
-      <Input
+      <TextField
         label="Email"
         name="email"
         type="email"
         autoComplete="email"
+        inputMode="email"
         required
-        placeholder="vos@ejemplo.com"
+        placeholder="nombre@empresa.com"
       />
 
       {state?.error && (
-        <p className="text-sm text-[var(--danger)]">{state.error}</p>
+        <Alert tone="danger" role="alert" title="No pudimos enviar el link">
+          {state.error}
+        </Alert>
       )}
 
-      <Button type="submit" loading={isPending} className="w-full mt-1">
-        Enviar link
+      <Button type="submit" variant="fill" size="l" height={48} fullWidth busy={isPending}>
+        {isPending ? 'Enviando link…' : 'Enviar link'}
       </Button>
 
-      <Link
-        href="/login"
-        className="text-center text-sm text-[var(--text-muted)] hover:text-[var(--accent)] transition-colors"
-      >
-        ← Volver al login
-      </Link>
+      <BackToLogin />
     </form>
   )
 }

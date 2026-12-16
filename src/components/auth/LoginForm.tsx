@@ -2,21 +2,15 @@
 
 import { useActionState, useState, useTransition } from 'react'
 import Link from 'next/link'
-import { AnimatePresence, motion } from 'framer-motion'
+import { Whatsapp } from 'iconoir-react'
 import { signIn, resendConfirmationEmail } from '@/app/actions/auth'
-import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
+import { TextField } from '@/components/wara/TextField'
+import { Button, buttonLook } from '@/components/wara/Button'
+import { Alert } from '@/components/wara/Alert'
 import { footerConfig } from '@/config/footer'
 
 const SOPORTE_WHATSAPP_MENSAJE = 'Hola, tengo problemas para acceder a la Academia WARA GPS.'
 const ERROR_EMAIL_SIN_CONFIRMAR = 'Confirmá tu email antes de ingresar.'
-
-const banner = {
-  initial: { opacity: 0, height: 0, marginBottom: 0 },
-  animate: { opacity: 1, height: 'auto', marginBottom: 0 },
-  exit: { opacity: 0, height: 0, marginBottom: 0 },
-  transition: { duration: 0.22, ease: [0.25, 1, 0.5, 1] as const },
-}
 
 export function LoginForm({
   rechazado,
@@ -36,126 +30,102 @@ export function LoginForm({
       const result = await resendConfirmationEmail(email)
       setResendState(
         result.ok
-          ? { ok: true, text: 'Listo, te reenviamos el email de confirmación.' }
-          : { ok: false, text: result.error ?? 'No pudimos reenviar el email.' }
+          ? { ok: true, text: 'Te reenviamos el email de confirmación. Revisá tu bandeja de entrada.' }
+          : { ok: false, text: result.error ?? 'No pudimos reenviar el email. Probá de nuevo en unos minutos.' }
       )
     })
   }
 
+  // 'ink' (no 'neutral'): el gris #666 no llega a 4.5:1 sobre el fondo oscuro
+  const whatsappLook = buttonLook({ variant: 'outlined', color: 'ink', size: 'l', height: 44, fullWidth: true })
+
   return (
     <form action={action} className="flex flex-col gap-5">
-      <AnimatePresence initial={false}>
-        {rechazado && (
-          <motion.div key="rechazado" {...banner} style={{ overflow: 'hidden' }}>
-            <div className="rounded-lg bg-[var(--danger)]/10 border border-[var(--danger)]/30 px-4 py-3 text-sm text-[var(--danger)]">
-              Tu solicitud de acceso no fue aprobada. Contactate con el equipo WARA GPS.
-            </div>
-          </motion.div>
-        )}
-        {passwordActualizado && (
-          <motion.div key="pass-ok" {...banner} style={{ overflow: 'hidden' }}>
-            <div className="rounded-lg bg-[var(--success)]/10 border border-[var(--success)]/30 px-4 py-3 text-sm text-[var(--success)]">
-              Contraseña actualizada. Ya podés ingresar.
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {rechazado && (
+        <Alert tone="danger" title="Tu solicitud de acceso no fue aprobada">
+          Si creés que es un error, escribile al equipo WARA GPS.
+        </Alert>
+      )}
+      {passwordActualizado && (
+        <Alert tone="success" title="Contraseña actualizada">
+          Ya podés ingresar con tu nueva contraseña.
+        </Alert>
+      )}
 
-      <Input
+      <TextField
         label="Email"
         name="email"
         type="email"
         autoComplete="email"
+        inputMode="email"
         required
-        placeholder="vos@ejemplo.com"
+        placeholder="nombre@empresa.com"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
       />
-      <div className="flex flex-col gap-1.5">
-        <Input
+
+      <div className="flex flex-col gap-2">
+        <TextField
           label="Contraseña"
           name="password"
           type="password"
           autoComplete="current-password"
           required
-          placeholder="••••••••"
+          revealable
         />
-        <Link
-          href="/olvide-contrasena"
-          className="self-end text-xs text-[var(--text-muted)] hover:text-[var(--accent)] transition-colors"
-        >
+        <Link href="/olvide-contrasena" className="aw-link body-md self-end">
           ¿Olvidaste tu contraseña?
         </Link>
       </div>
 
-      <AnimatePresence initial={false}>
-        {state?.error && (
-          <motion.div
-            key="error"
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.18, ease: 'easeOut' }}
-            className="flex flex-col gap-2"
-          >
-            <p className="text-sm text-[var(--danger)]">{state.error}</p>
+      {state?.error && (
+        <div className="flex flex-col gap-3">
+          <Alert tone="danger" role="alert" title="No pudimos iniciar sesión">
+            {state.error}
+          </Alert>
 
-            {state.error === ERROR_EMAIL_SIN_CONFIRMAR && !resendState && (
-              <button
-                type="button"
-                onClick={handleResend}
-                disabled={isResending}
-                className="self-start text-xs font-medium text-[var(--accent)] hover:underline disabled:opacity-50"
-              >
-                {isResending ? 'Reenviando…' : 'Reenviar email de confirmación'}
-              </button>
-            )}
+          {state.error === ERROR_EMAIL_SIN_CONFIRMAR && !resendState && (
+            <Button
+              variant="link"
+              size="m"
+              onClick={handleResend}
+              busy={isResending}
+              style={{ alignSelf: 'flex-start' }}
+            >
+              {isResending ? 'Reenviando…' : 'Reenviar email de confirmación'}
+            </Button>
+          )}
 
-            {resendState && (
-              <p
-                role="status"
-                className={`text-xs ${resendState.ok ? 'text-[var(--success)]' : 'text-[var(--danger)]'}`}
-              >
-                {resendState.text}
-              </p>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
+          {resendState && (
+            <Alert tone={resendState.ok ? 'success' : 'danger'}>{resendState.text}</Alert>
+          )}
+        </div>
+      )}
 
-      <Button type="submit" loading={isPending} className="w-full mt-1">
+      <Button type="submit" variant="fill" size="l" height={48} fullWidth busy={isPending}>
         {isPending ? 'Ingresando…' : 'Ingresar'}
       </Button>
 
-      <p className="text-center text-sm text-[var(--text-muted)]">
+      <p className="body-lg m-0 text-center text-[var(--text-secondary)]">
         ¿No tenés cuenta?{' '}
-        <Link
-          href="/registro"
-          className="text-[var(--accent)] hover:underline font-medium"
-        >
+        <Link href="/registro" className="aw-link">
           Registrate
         </Link>
       </p>
 
       {footerConfig.whatsapp && (
-        <div className="border-t border-[var(--border)] pt-4">
+        <div className="flex flex-col gap-3 border-t border-[var(--border-default)] pt-5">
           <a
             href={`https://wa.me/${footerConfig.whatsapp}?text=${encodeURIComponent(SOPORTE_WHATSAPP_MENSAJE)}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center justify-center gap-2 rounded-lg border border-[#25D366]/40 bg-[#25D366]/10 px-4 py-2.5 text-sm font-medium text-[#25D366] transition-colors hover:bg-[#25D366]/15"
+            className={whatsappLook.className}
+            style={{ ...whatsappLook.style, whiteSpace: 'normal', textAlign: 'center' }}
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="currentColor"
-              aria-hidden="true"
-            >
-              <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
-            </svg>
-            ¿Problemas para acceder? Escribinos
+            <span className="icon-glyph" aria-hidden="true">
+              <Whatsapp width={20} height={20} />
+            </span>
+            <span>¿Problemas para acceder? Escribinos</span>
           </a>
         </div>
       )}

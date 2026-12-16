@@ -8,7 +8,7 @@ export default function RegistroPage() {
   return (
     <AuthCard
       title="Crear cuenta"
-      subtitle="Completá tus datos para solicitar acceso."
+      subtitle="Completá tus datos para pedir acceso a la Academia."
     >
       <RegistroForm />
     </AuthCard>

@@ -1,6 +1,17 @@
 import type { Metadata } from 'next'
+import { Inter } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
+import '@waragps/design-system/css'
 import './globals.css'
+import { WaraInit } from '@/components/wara/WaraInit'
+import { THEME_BOOT_SCRIPT } from '@/lib/theme'
+
+const inter = Inter({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-inter',
+  display: 'swap',
+})
 
 export const metadata: Metadata = {
   title: {
@@ -16,17 +27,14 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="es-AR" data-theme="1" className="h-full">
+    <html lang="es-AR" data-theme="light" className={inter.variable} suppressHydrationWarning>
       <head>
         {/* Evita flash de tema incorrecto al cargar */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('wara-theme');if(t&&['1','2','3','4'].includes(t))document.documentElement.setAttribute('data-theme',t)}catch(e){}})()`,
-          }}
-        />
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>
-      <body className="min-h-full flex flex-col antialiased">
+      <body>
         {children}
+        <WaraInit />
         <Analytics />
       </body>
     </html>

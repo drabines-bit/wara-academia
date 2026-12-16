@@ -2,41 +2,42 @@
 
 import { useActionState } from 'react'
 import { updatePassword } from '@/app/actions/auth'
-import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
+import { TextField } from '@/components/wara/TextField'
+import { Button } from '@/components/wara/Button'
+import { Alert } from '@/components/wara/Alert'
 
 export function ResetPasswordForm() {
   const [state, action, isPending] = useActionState(updatePassword, undefined)
 
   return (
     <form action={action} className="flex flex-col gap-5">
-      <p className="text-sm text-[var(--text-secondary)]">
-        Elegí una nueva contraseña para tu cuenta.
-      </p>
-
-      <Input
-        label="Nueva contraseña"
+      <TextField
+        label="Contraseña nueva"
         name="password"
         type="password"
         autoComplete="new-password"
         required
-        placeholder="Mínimo 8 caracteres"
+        revealable
+        minLength={8}
+        help="Mínimo 8 caracteres."
       />
-      <Input
-        label="Confirmar nueva contraseña"
+      <TextField
+        label="Repetí la contraseña nueva"
         name="confirm_password"
         type="password"
         autoComplete="new-password"
         required
-        placeholder="Repetí la contraseña"
+        revealable
       />
 
       {state?.error && (
-        <p className="text-sm text-[var(--danger)]">{state.error}</p>
+        <Alert tone="danger" role="alert" title="No pudimos actualizar la contraseña">
+          {state.error}
+        </Alert>
       )}
 
-      <Button type="submit" loading={isPending} className="w-full mt-1">
-        Actualizar contraseña
+      <Button type="submit" variant="fill" size="l" height={48} fullWidth busy={isPending}>
+        {isPending ? 'Guardando…' : 'Guardar contraseña'}
       </Button>
     </form>
   )
