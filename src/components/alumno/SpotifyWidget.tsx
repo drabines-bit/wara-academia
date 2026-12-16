@@ -1,29 +1,63 @@
 'use client'
 
 import { useState } from 'react'
+import { MusicDoubleNote, NavArrowDown } from 'iconoir-react'
 
+/**
+ * Reproductor de Spotify flotante (solo desktop; en mobile se ve en Mi perfil).
+ * Panel con sombra (no borde + sombra a la vez, WARA.md §6). Minimizado queda
+ * un Float Button con el ícono; el iframe sigue montado para no cortar la música.
+ */
 export function SpotifyWidget({ embedUrl }: { embedUrl: string }) {
   const [minimized, setMinimized] = useState(false)
 
   return (
-    <div className="fixed bottom-24 right-4 z-40 hidden md:flex flex-col items-end">
-      <button
-        onClick={() => setMinimized((v) => !v)}
-        title={minimized ? 'Mostrar reproductor' : 'Minimizar'}
-        className="mb-1 flex h-6 w-6 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg-card)] text-[10px] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors shadow-md"
-      >
-        {minimized ? '♫' : '×'}
-      </button>
-
-      {!minimized && (
+    <div className="aw-spotify">
+      <div className="aw-spotify-panel" hidden={minimized}>
+        <div className="aw-spotify-head">
+          <span className="body-md-semibold text-[var(--text-secondary)]">Spotify</span>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Minimizar reproductor de Spotify"
+            onClick={() => setMinimized(true)}
+            style={{
+              width: 32,
+              height: 32,
+              ['--icobtn-bg' as string]: 'transparent',
+              ['--icobtn-fg' as string]: 'var(--icon-muted)',
+              border: 'none',
+              boxShadow: 'none',
+            }}
+          >
+            <span className="icon-glyph" style={{ width: 18, height: 18 }} aria-hidden="true">
+              <NavArrowDown width={18} height={18} />
+            </span>
+          </button>
+        </div>
         <iframe
+          title="Reproductor de Spotify"
           src={embedUrl}
           width="300"
           height="80"
           allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
           loading="lazy"
-          className="rounded-xl border border-[var(--border)] shadow-2xl"
+          style={{ display: 'block', border: 0, borderRadius: 'var(--radius-m)' }}
         />
+      </div>
+
+      {minimized && (
+        <button
+          type="button"
+          className="float-btn aw-float"
+          aria-label="Mostrar reproductor de Spotify"
+          title="Mostrar reproductor de Spotify"
+          onClick={() => setMinimized(false)}
+        >
+          <span className="float-btn-icon" aria-hidden="true">
+            <MusicDoubleNote />
+          </span>
+        </button>
       )}
     </div>
   )

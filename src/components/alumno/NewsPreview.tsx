@@ -1,21 +1,7 @@
 import Link from 'next/link'
-import type { News, NewsCategory } from '@/types/database'
-import { Chip, type ChipTone } from '@/components/wara/Chip'
-
-const CATEGORY: Record<NewsCategory, { label: string; tone: ChipTone }> = {
-  feature: { label: 'Nueva función', tone: 'primary' },
-  producto: { label: 'Nuevo curso', tone: 'success' },
-  empleados: { label: 'Empleados', tone: 'accent' },
-  general: { label: 'Novedad', tone: 'neutral' },
-}
-
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString('es-AR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  })
-}
+import type { News } from '@/types/database'
+import { Chip } from '@/components/wara/Chip'
+import { NEWS_CATEGORY, formatDate, newsAnchor } from './news-meta'
 
 export function NewsPreview({ items }: { items: News[] }) {
   if (items.length === 0) return null
@@ -32,11 +18,11 @@ export function NewsPreview({ items }: { items: News[] }) {
       </div>
       <ul className="m-0 grid list-none gap-6 p-0 md:grid-cols-3">
         {items.map((n) => {
-          const cat = CATEGORY[n.category] ?? CATEGORY.general
+          const cat = NEWS_CATEGORY[n.category] ?? NEWS_CATEGORY.general
           return (
             <li key={n.id}>
               <Link
-                href="/novedades"
+                href={`/novedades#${newsAnchor(n.id)}`}
                 className="aw-card-link flex h-full flex-col gap-3 rounded-[var(--radius-l)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 transition-[border-color] duration-150 hover:border-[var(--primary-border)]"
               >
                 <span className="self-start">

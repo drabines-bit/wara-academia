@@ -380,6 +380,167 @@ body {
   to   { opacity: 1; }
 }
 
+/* ─── Resto del alumno (sprint 3) ──────────────────────────────────────────── */
+
+/* El main recibe foco al usar "Volver arriba" (solo programático) */
+.app-shell .shell-main:focus {
+  outline: none;
+}
+
+/* Float Buttons (WARA.md §10.4): a 24px del borde, apilados a 16px. El widget
+   de Spotify se ubica a su izquierda y el toast se corre para no taparlos.
+   Con barra de guardado, todo sube por encima de ella.                      */
+body {
+  --aw-float-bottom: 24px;
+  --aw-float-right: 24px;
+  --aw-savebar-h: 112px;
+}
+body:has(.aw-savebar) {
+  --aw-float-bottom: calc(var(--aw-savebar-h) + 24px);
+}
+.aw-floats {
+  position: fixed;
+  right: var(--aw-float-right);
+  bottom: var(--aw-float-bottom);
+  z-index: var(--z-sticky);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  pointer-events: none;
+}
+.aw-float {
+  background: var(--bg-base);
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  text-decoration: none;
+  pointer-events: auto;
+  transition: filter 0.15s ease, box-shadow 0.2s ease, transform 0.15s ease, opacity 0.15s ease,
+    visibility 0.15s;
+}
+.aw-float.is-away {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px);
+  pointer-events: none;
+}
+
+.aw-spotify {
+  position: fixed;
+  right: var(--aw-float-right);
+  bottom: var(--aw-float-bottom);
+  z-index: var(--z-sticky);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+body:has(.aw-floats) .aw-spotify {
+  right: calc(var(--aw-float-right) + 64px + 16px);
+}
+.aw-spotify-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 12px 12px;
+  border-radius: var(--radius-l);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-3);
+}
+.aw-spotify-panel[hidden] {
+  display: none;
+}
+/* Paneles flotantes en oscuro suman borde: la sombra sola no separa (§3) */
+[data-theme="dark"] .aw-spotify-panel {
+  border: 1px solid var(--border-default);
+}
+.aw-spotify-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 4px;
+}
+body:has(.aw-floats) .aw-toast-host {
+  right: calc(var(--aw-float-right) + 64px + 16px);
+}
+
+/* Novedades: control segmentado que no rompe el ancho en mobile */
+.aw-seg {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.aw-seg button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dg-primary) 25%, transparent);
+}
+.aw-news {
+  scroll-margin-top: 88px;
+  transition: border-color 150ms ease;
+}
+.aw-news:target {
+  border-color: var(--primary-border);
+}
+
+/* Mi perfil: formulario con barra de guardado fija al pie (FormPage) */
+.aw-form-page {
+  display: flex;
+  flex-direction: column;
+}
+.aw-form-body {
+  max-width: 880px;
+}
+.app-shell .aw-savebar {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-sticky);
+}
+
+@media (max-width: 767px) {
+  body {
+    --aw-float-bottom: calc(64px + env(safe-area-inset-bottom) + 16px);
+    --aw-float-right: 16px;
+  }
+  .aw-floats {
+    gap: 12px;
+  }
+  /* En mobile los flotantes se achican a 56px para no tapar contenido */
+  .aw-float {
+    width: 56px;
+    height: 56px;
+  }
+  /* Con barra de guardado no hay lugar para los flotantes */
+  body:has(.aw-savebar) .aw-floats {
+    display: none;
+  }
+  .aw-spotify {
+    display: none;
+  }
+  body:has(.aw-floats) .aw-toast-host {
+    right: 16px;
+  }
+  .aw-form-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-shell .form-card {
+    padding: 16px;
+  }
+  .app-shell .aw-savebar {
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    padding: 12px 16px;
+  }
+  .aw-savebar-row > div:first-child {
+    display: none;
+  }
+  .aw-savebar-row .page-actions {
+    width: 100%;
+  }
+  .aw-savebar-row .page-actions .btn {
+    flex: 1;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+
 /* ─── Scrollbar ─────────────────────────────────────────────────────────────── */
 ::-webkit-scrollbar {
   width: 6px;
@@ -392,31 +553,10 @@ body {
   border-radius: 3px;
 }
 
-/* ─── Keyframes (pantallas heredadas: perfil y admin) ──────────────────────── */
-@keyframes fade-up {
-  from { opacity: 0; transform: translateY(14px); }
-  to   { opacity: 1; transform: translateY(0);    }
-}
-@keyframes float {
-  0%, 100% { transform: translateY(0px); }
-  50%       { transform: translateY(-7px); }
-}
-.animate-fade-up {
-  animation: fade-up 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-.animate-fade-up-delayed {
-  animation: fade-up 0.45s cubic-bezier(0.16, 1, 0.3, 1) 0.09s both;
-}
-.animate-float {
-  animation: float 3.5s ease-in-out infinite;
-}
+/* ─── Keyframes (pantallas heredadas: admin) ───────────────────────────────── */
 @keyframes toast-countdown {
   from { transform: scaleX(1); }
   to   { transform: scaleX(0); }
-}
-@keyframes signal-ping {
-  0%   { transform: translate(-50%, -50%) scale(0.35); opacity: 0.65; }
-  100% { transform: translate(-50%, -50%) scale(1.75); opacity: 0; }
 }
 
 /* ─── Command palette (native <dialog>, animado con @starting-style) ────────── */

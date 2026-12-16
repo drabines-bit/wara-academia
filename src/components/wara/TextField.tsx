@@ -31,7 +31,9 @@ export function TextField({
   const autoId = useId()
   const inputId = id ?? `tf-${autoId}`
   const helpId = `${inputId}-help`
-  const [filled, setFilled] = useState(Boolean(value ?? defaultValue))
+  const [filledState, setFilled] = useState(Boolean(value ?? defaultValue))
+  // Controlado: is-filled sigue al valor (también cuando se descarta desde afuera)
+  const filled = value !== undefined ? String(value).length > 0 : filledState
   const [revealed, setRevealed] = useState(false)
 
   const isPassword = type === 'password'

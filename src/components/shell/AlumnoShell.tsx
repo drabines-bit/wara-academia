@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { FloatingButtons } from '@/components/alumno/FloatingButtons'
 import { AppShell } from './AppShell'
 import { alumnoNavGroups } from './nav'
 
@@ -20,17 +21,20 @@ export async function AlumnoShell({ children }: { children: React.ReactNode }) {
   const isAdmin = profile?.role === 'admin'
 
   return (
-    <AppShell
-      homeHref="/contenido"
-      navGroups={alumnoNavGroups(isAdmin)}
-      user={{
-        name: profile?.full_name?.trim() ?? '',
-        email: user.email ?? '',
-        roleLabel: isAdmin ? 'Administrador' : 'Alumno',
-        isAdmin,
-      }}
-    >
-      {children}
-    </AppShell>
+    <>
+      <AppShell
+        homeHref="/contenido"
+        navGroups={alumnoNavGroups(isAdmin)}
+        user={{
+          name: profile?.full_name?.trim() ?? '',
+          email: user.email ?? '',
+          roleLabel: isAdmin ? 'Administrador' : 'Alumno',
+          isAdmin,
+        }}
+      >
+        {children}
+      </AppShell>
+      <FloatingButtons />
+    </>
   )
 }

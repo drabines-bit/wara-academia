@@ -120,7 +120,7 @@ export function AppShell({
           <ShellSideNav groups={navGroups} />
         </aside>
 
-        <main className="shell-main" id="contenido-principal">
+        <main className="shell-main" id="contenido-principal" tabIndex={-1}>
           <div className="app-content">{children}</div>
           <Footer />
         </main>
