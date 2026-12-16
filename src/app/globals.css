@@ -12,30 +12,6 @@
   --font-sans: var(--font-inter), 'Inter', -apple-system, 'Helvetica Neue', Arial, sans-serif;
 }
 
-/* ─── Alias heredados → tokens Wara ─────────────────────────────────────────
-   Las pantallas que todavía no se migraron usan estos nombres. Apuntan a
-   tokens del sistema para que tomen la paleta Wara sin romperse.
-   Se eliminan cuando la última pantalla esté migrada (sprint 4).             */
-:root,
-[data-theme] {
-  --bg-card: var(--bg-sunken);
-  --border: var(--border-default);
-  --text-muted: var(--text-secondary);
-  --accent: var(--primary-500);
-  --accent-hover: var(--primary-600);
-  --accent-fg: var(--text-inverse);
-  --success: var(--success-600);
-  --warning: var(--warning-600);
-  --danger: var(--danger-500);
-}
-[data-theme="dark"] {
-  --accent: var(--primary-400);
-  --accent-hover: var(--primary-500);
-  --success: var(--success-300);
-  --warning: var(--warning-300);
-  --danger: var(--danger-300);
-}
-
 /* ─── Escala de z-index semántica ────────────────────────────────────────────── */
 :root {
   --z-dropdown: 20;
@@ -44,23 +20,6 @@
   --z-modal: 50;
   --z-toast: 60;
   --z-tooltip: 70;
-}
-
-/* ─── Tokens de Tailwind (pantallas heredadas) ───────────────────────────────── */
-@theme inline {
-  --color-bg-base: var(--bg-base);
-  --color-bg-surface: var(--bg-surface);
-  --color-bg-card: var(--bg-card);
-  --color-border: var(--border);
-  --color-text-primary: var(--text-primary);
-  --color-text-secondary: var(--text-secondary);
-  --color-text-muted: var(--text-muted);
-  --color-accent: var(--accent);
-  --color-accent-hover: var(--accent-hover);
-  --color-accent-fg: var(--accent-fg);
-  --color-success: var(--success);
-  --color-warning: var(--warning);
-  --color-danger: var(--danger);
 }
 
 /* ─── Base ───────────────────────────────────────────────────────────────────── */
@@ -528,7 +487,7 @@ body:has(.aw-floats) .aw-toast-host {
     bottom: calc(64px + env(safe-area-inset-bottom));
     padding: 12px 16px;
   }
-  .aw-savebar-row > div:first-child {
+  .aw-savebar-row > .aw-savebar-danger:empty {
     display: none;
   }
   .aw-savebar-row .page-actions {
@@ -538,6 +497,421 @@ body:has(.aw-floats) .aw-toast-host {
     flex: 1;
     padding-left: 12px;
     padding-right: 12px;
+  }
+}
+
+/* ─── Panel de administración (sprint 4) ───────────────────────────────────── */
+
+/* Listados (ListPage): encabezado, filtros y celdas */
+.aw-list-head {
+  flex-wrap: wrap;
+}
+.aw-filterbar-row {
+  flex-wrap: wrap;
+}
+.aw-filterbar-row > .fb-field.is-grow {
+  flex: 1 1 220px;
+  min-width: 200px;
+}
+.aw-fb-select {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+.aw-clear-btn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: var(--icon-muted);
+  cursor: pointer;
+}
+.aw-clear-btn:hover {
+  color: var(--icon-default);
+}
+.aw-clear-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dg-primary) 25%, transparent);
+}
+.tb tbody th.row-h.aw-cell-main {
+  left: 0;
+  box-shadow: none;
+  min-width: 200px;
+}
+.tb .aw-cell-main .sub {
+  font-weight: 400;
+}
+/* Campos dentro de celdas (revisión del importador) */
+.aw-cell-input {
+  height: 36px;
+  font-size: 14px;
+  line-height: 21px;
+  padding: 6px 10px;
+  min-width: 120px;
+}
+select.aw-cell-input {
+  padding-right: 28px;
+}
+
+/* Menú de fila: se dibuja en un portal, por encima del drawer */
+.aw-row-menu {
+  min-width: 220px;
+  max-width: 300px;
+  margin-top: 0;
+  z-index: 95;
+}
+.aw-row-menu .ms-menu-item:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dg-primary) 25%, transparent);
+}
+.aw-row-menu .ms-menu-item:disabled {
+  color: var(--text-secondary);
+  cursor: not-allowed;
+  background: transparent;
+}
+.aw-row-menu-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.aw-row-menu-hint {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-secondary);
+}
+
+/* Drawer: el panel del paquete es position:absolute, necesita un host fijo */
+.aw-drawer-host {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  overflow: hidden;
+}
+.aw-drawer {
+  width: min(440px, 100%);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+[data-theme="dark"] .aw-drawer {
+  border-left: 1px solid var(--border-default);
+}
+.aw-drawer .drawer-body {
+  flex: 1;
+  overflow-y: auto;
+}
+
+/* Toast por encima del drawer y de los diálogos */
+.aw-toast-host {
+  z-index: 120;
+}
+.aw-toast-action {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--text-brand);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+[data-theme="dark"] .aw-toast-action {
+  color: var(--primary-300);
+}
+.aw-toast-action:focus-visible {
+  outline: none;
+  border-radius: 4px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dg-primary) 25%, transparent);
+}
+
+/* Buscador del panel (Ctrl + K) */
+.aw-cmdk {
+  display: flex;
+  flex-direction: column;
+  max-height: min(560px, 76svh);
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-5);
+}
+[data-theme="dark"] .aw-cmdk {
+  border: 1px solid var(--border-default);
+}
+.aw-cmdk-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border-default);
+}
+.aw-cmdk-input {
+  flex: 1;
+  min-width: 0;
+  height: 56px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--text-primary);
+}
+.aw-cmdk-input::placeholder {
+  color: var(--text-secondary);
+}
+.aw-cmdk-input:focus {
+  outline: none;
+}
+.aw-kbd {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-xs);
+  background: var(--bg-sunken);
+  font: inherit;
+  font-size: 11px;
+  line-height: 17px;
+  color: var(--text-secondary);
+}
+.aw-cmdk-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.aw-cmdk-list .ms-menu-group {
+  padding: 12px 12px 4px;
+}
+.aw-cmdk-item {
+  min-height: 44px;
+  text-decoration: none;
+}
+.aw-cmdk-item.is-selected {
+  background: color-mix(in srgb, var(--dg-primary) var(--state-selected), transparent);
+}
+
+/* Resumen: KPIs y paneles (grilla de dashboard con tokens, §10.14) */
+.aw-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--grid-gutter-desktop);
+}
+.aw-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 148px;
+  padding: 16px 20px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-l);
+  background: var(--bg-surface);
+  text-decoration: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.aw-kpi:hover {
+  border-color: var(--primary-border);
+}
+.aw-dash-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--grid-gutter-desktop);
+  align-items: start;
+}
+.aw-dash-main {
+  grid-column: span 8;
+}
+.aw-dash-side {
+  grid-column: span 4;
+}
+.aw-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 20px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-l);
+  background: var(--bg-surface);
+  min-width: 0;
+}
+
+/* Formularios del admin: checkbox a fila completa, pasos y vista previa */
+.aw-check.is-wide {
+  grid-column: 1 / -1;
+}
+.aw-form-body.is-wide,
+.aw-form-body.is-split {
+  max-width: 1280px;
+}
+.aw-form-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 440px);
+  gap: var(--grid-gutter-desktop);
+  align-items: start;
+}
+.aw-form-main {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.aw-form-preview {
+  position: sticky;
+  top: 24px;
+}
+.aw-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.aw-preview-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-l);
+  background: var(--bg-base);
+}
+.aw-preview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-l);
+  background: var(--bg-surface);
+}
+/* Certificado: papel blanco con los colores del PDF; tipografía en cqw */
+.aw-cert {
+  container-type: inline-size;
+  aspect-ratio: 297 / 210;
+  width: 100%;
+  padding: 4%;
+  border-radius: var(--radius-m);
+  background: #ffffff;
+  box-shadow: var(--shadow-2);
+  user-select: none;
+}
+.aw-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.aw-inline-form {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.aw-inline-form > .fb-field {
+  flex: 1 1 280px;
+  max-width: 420px;
+}
+.aw-inline-form > .btn {
+  margin-top: 24px;
+}
+/* Subida de firma: botón Outlined sobre el input nativo */
+.aw-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.aw-file label.btn {
+  cursor: pointer;
+}
+.aw-file input[type="file"]:focus-visible + label.btn {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dg-primary) 25%, transparent);
+}
+.aw-file-current {
+  display: inline-flex;
+  padding: 4px 12px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-s);
+  background: #ffffff;
+}
+.aw-file-current img {
+  height: 40px;
+  width: auto;
+}
+
+@media (max-width: 1279px) {
+  .aw-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--grid-gutter-tablet);
+  }
+  .aw-dash-grid {
+    gap: var(--grid-gutter-tablet);
+  }
+  .aw-dash-main,
+  .aw-dash-side {
+    grid-column: 1 / -1;
+  }
+  .aw-form-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .aw-form-preview {
+    position: static;
+  }
+}
+
+@media (max-width: 767px) {
+  /* Con el buscador del admin no entra el nombre del producto: queda el logo */
+  .app-shell .shell-header:has(.shell-tools [aria-keyshortcuts]) .shell-product,
+  .app-shell .shell-header:has(.shell-tools [aria-keyshortcuts]) .shell-brand-div {
+    display: none;
+  }
+  .aw-kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .aw-kpi {
+    min-height: 0;
+  }
+  .aw-filterbar-row > .fb-field,
+  .aw-fb-select {
+    width: 100% !important;
+    flex: 1 1 100%;
+  }
+  .aw-steps .step-desc {
+    display: none;
+  }
+  .aw-inline-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .aw-inline-form > .fb-field {
+    max-width: none;
+  }
+  .aw-inline-form > .btn {
+    margin-top: 0;
+  }
+  /* La acción destructiva de la barra de guardado pasa a su propia fila */
+  .aw-savebar-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .aw-savebar-row > .aw-savebar-danger:not(:empty) {
+    display: flex;
+    order: 2;
+  }
+  .aw-savebar-row > .aw-savebar-danger:not(:empty) .btn {
+    width: 100%;
+    height: 40px;
   }
 }
 
@@ -551,12 +925,6 @@ body:has(.aw-floats) .aw-toast-host {
 ::-webkit-scrollbar-thumb {
   background: var(--border-default);
   border-radius: 3px;
-}
-
-/* ─── Keyframes (pantallas heredadas: admin) ───────────────────────────────── */
-@keyframes toast-countdown {
-  from { transform: scaleX(1); }
-  to   { transform: scaleX(0); }
 }
 
 /* ─── Command palette (native <dialog>, animado con @starting-style) ────────── */

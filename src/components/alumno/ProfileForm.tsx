@@ -186,7 +186,7 @@ export function ProfileForm({
           </span>
         </div>
         <div className="savebar-row aw-savebar-row">
-          <div />
+          <div className="aw-savebar-danger" />
           <div className="page-actions">
             <Button
               variant="outlined"

@@ -1,33 +1,19 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { ContentForm } from '@/components/admin/ContentForm'
-import type { Product } from '@/types/database'
+import { DetailHead } from '@/components/wara/PageHead'
 
-export const metadata: Metadata = { title: 'Nuevo contenido — Admin' }
+export const metadata: Metadata = { title: 'Nuevo contenido' }
 
-export default async function NuevoContenidoPage() {
+export default async function NuevoContenidoPage({ searchParams }: { searchParams: Promise<{ producto?: string }> }) {
+  const { producto } = await searchParams
   const supabase = await createClient()
-  const { data: products } = await supabase
-    .from('products')
-    .select('*')
-    .order('sort_order')
-    .order('name') as { data: Product[] | null }
+  const { data: products } = await supabase.from('products').select('id, name').order('sort_order').order('name')
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <Link
-          href="/admin/contenidos"
-          className="text-sm text-[var(--text-muted)] hover:text-[var(--accent)] transition-colors"
-        >
-          ← Contenidos
-        </Link>
-        <h1 className="mt-2 text-xl font-bold text-[var(--text-primary)]">
-          Nuevo contenido
-        </h1>
-      </div>
-      <ContentForm products={products ?? []} />
-    </div>
+    <>
+      <DetailHead crumbs={[{ label: 'Contenidos', href: '/admin/contenidos' }, { label: 'Nuevo contenido' }]} title="Nuevo contenido" />
+      <ContentForm products={products ?? []} initialProductId={producto} />
+    </>
   )
 }

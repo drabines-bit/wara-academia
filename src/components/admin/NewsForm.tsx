@@ -1,29 +1,19 @@
 'use client'
 
-import { useActionState } from 'react'
-import { createNews, updateNews } from '@/app/actions/admin'
-import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
-import type { News, NewsAudience, NewsCategory, Product } from '@/types/database'
-
-const SELECT_CLASS =
-  'w-full rounded-lg border border-[var(--border)] bg-[var(--bg-card)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] focus:outline focus:outline-2 focus:outline-[var(--accent)]'
-
-const CATEGORY_OPTIONS: { value: NewsCategory; label: string }[] = [
-  { value: 'feature', label: 'Nuevo feature de la plataforma' },
-  { value: 'producto', label: 'Nuevo producto/curso' },
-  { value: 'empleados', label: 'Novedades para empleados' },
-  { value: 'general', label: 'General' },
-]
+import { useState } from 'react'
+import { createNews, deleteNews, updateNews } from '@/app/actions/admin'
+import { AdminForm } from '@/components/admin/AdminForm'
+import { NEWS_CATEGORY, NEWS_CATEGORY_ORDER } from '@/components/alumno/news-meta'
+import { FormSection, InputField, RadioGroupField, SelectField, TextareaField } from '@/components/wara/FormField'
+import type { News, NewsAudience, Product } from '@/types/database'
 
 const AUDIENCE_OPTIONS: { value: NewsAudience; label: string }[] = [
-  { value: 'todos', label: 'Todos' },
+  { value: 'todos', label: 'Todos los alumnos' },
   { value: 'cliente', label: 'Solo clientes' },
   { value: 'empleado', label: 'Solo empleados' },
 ]
 
-/** Convierte un timestamptz (UTC) al valor que espera <input type="datetime-local">,
- *  mostrado siempre en hora de Argentina sin importar la zona del navegador. */
+/** timestamptz (UTC) → valor de <input type="datetime-local"> en hora de Argentina */
 function toArInputValue(iso: string): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Argentina/Buenos_Aires',
@@ -38,97 +28,91 @@ function toArInputValue(iso: string): string {
   return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`
 }
 
-export function NewsForm({ news, products }: { news?: News; products: Product[] }) {
-  const action = news ? updateNews : createNews
-  const [state, formAction, isPending] = useActionState(action, undefined)
+export function NewsForm({ news, products }: { news?: News; products: Pick<Product, 'id' | 'name'>[] }) {
+  const [audience, setAudience] = useState<NewsAudience>(news?.audience ?? 'todos')
+  const [body, setBody] = useState(news?.body ?? '')
 
   return (
-    <form action={formAction} className="flex max-w-lg flex-col gap-5">
+    <AdminForm
+      action={news ? updateNews : createNews}
+      cancelHref="/admin/novedades"
+      submitLabel={news ? 'Guardar novedad' : 'Publicar novedad'}
+      details={{
+        pristine: news ? 'La novedad está al día.' : 'Completá el título y el texto para publicarla.',
+        dirty: news ? 'Guardá para que los alumnos vean los cambios.' : 'Se avisa a los alumnos por notificación cuando se publica.',
+      }}
+      destructive={
+        news && {
+          label: 'Eliminar novedad',
+          title: `¿Eliminar la novedad «${news.title}»?`,
+          description: 'Deja de verse en Novedades y en el inicio de los alumnos. No se puede deshacer.',
+          toastTitle: 'Novedad eliminada',
+          toastText: `Se eliminó «${news.title}».`,
+          redirectTo: '/admin/novedades',
+          run: async () => {
+            const fd = new FormData()
+            fd.append('id', news.id)
+            const result = await deleteNews(fd)
+            if (result.error) throw new Error(result.error)
+          },
+        }
+      }
+    >
       {news && <input type="hidden" name="id" value={news.id} />}
 
-      <Input
-        label="Título"
-        name="title"
-        required
-        maxLength={120}
-        defaultValue={news?.title}
-        placeholder="Ej: Nueva función de certificados"
-      />
-
-      <div className="flex flex-col gap-1.5">
-        <label className="text-sm font-medium text-[var(--text-secondary)]">Cuerpo</label>
-        <textarea
+      <FormSection title="Contenido">
+        <InputField
+          label="Título"
+          name="title"
+          required
+          wide
+          maxLength={120}
+          defaultValue={news?.title}
+          placeholder="Ej.: Ya podés descargar tu certificado"
+          autoComplete="off"
+        />
+        <TextareaField
+          label="Texto"
           name="body"
           required
-          rows={5}
           maxLength={2000}
-          defaultValue={news?.body}
-          placeholder="Contá la novedad con el detalle que haga falta"
-          className={SELECT_CLASS}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          placeholder="Contá la novedad con el detalle que haga falta."
+          help={`${body.length.toLocaleString('es-AR')} de 2.000 caracteres.`}
+          minHeight={160}
         />
-      </div>
+        <SelectField
+          label="Categoría"
+          name="category"
+          defaultValue={news?.category ?? 'general'}
+          options={NEWS_CATEGORY_ORDER.map((c) => ({ value: c, label: NEWS_CATEGORY[c].label }))}
+        />
+        <SelectField
+          label="Curso relacionado"
+          name="product_id"
+          defaultValue={news?.product_id ?? ''}
+          options={[{ value: '', label: 'Sin curso asociado' }, ...products.map((p) => ({ value: p.id, label: p.name }))]}
+          help="Opcional. Suma un acceso directo al curso."
+        />
+      </FormSection>
 
-      <div className="flex flex-col gap-1.5">
-        <label className="text-sm font-medium text-[var(--text-secondary)]">Categoría</label>
-        <select name="category" defaultValue={news?.category ?? 'general'} className={SELECT_CLASS}>
-          {CATEGORY_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="flex flex-col gap-1.5">
-        <label className="text-sm font-medium text-[var(--text-secondary)]">Audiencia</label>
-        <select name="audience" defaultValue={news?.audience ?? 'todos'} className={SELECT_CLASS}>
-          {AUDIENCE_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="flex flex-col gap-1.5">
-        <label className="text-sm font-medium text-[var(--text-secondary)]">
-          Curso relacionado (opcional)
-        </label>
-        <select name="product_id" defaultValue={news?.product_id ?? ''} className={SELECT_CLASS}>
-          <option value="">Sin curso asociado</option>
-          {products.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="flex flex-col gap-1.5">
-        <Input
-          label="Publicar el"
+      <FormSection title="Publicación">
+        <RadioGroupField<NewsAudience>
+          legend="Audiencia"
+          name="audience"
+          value={audience}
+          onChange={setAudience}
+          options={AUDIENCE_OPTIONS}
+        />
+        <InputField
+          label="Fecha y hora de publicación"
           name="publish_at"
           type="datetime-local"
           defaultValue={news ? toArInputValue(news.publish_at) : ''}
+          help="Hora de Argentina. Dejala vacía para publicarla ahora."
         />
-        <p className="text-xs text-[var(--text-muted)]">
-          Hora de Argentina. Dejalo vacío para publicar ahora mismo.
-        </p>
-      </div>
-
-      {state?.error && <p className="text-sm text-[var(--danger)]">{state.error}</p>}
-
-      <div className="flex gap-3">
-        <Button type="submit" loading={isPending}>
-          {news ? 'Guardar cambios' : 'Publicar novedad'}
-        </Button>
-        <a
-          href="/admin/novedades"
-          className="inline-flex items-center text-sm text-[var(--text-muted)] hover:text-[var(--text-secondary)] transition-colors"
-        >
-          Cancelar
-        </a>
-      </div>
-    </form>
+      </FormSection>
+    </AdminForm>
   )
 }

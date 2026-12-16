@@ -38,25 +38,30 @@ export function useOptimisticRows<T extends { id: string }>(initial: T[]) {
 
   /** Retira la fila al instante; ejecuta `run` recién tras el período de gracia salvo que se deshaga. */
   const optimisticDelete = useCallback(
-    (row: T, opts: { label: string; run: () => Promise<void>; duration?: number }) => {
+    (row: T, opts: { title: string; text?: string; run: () => Promise<void>; duration?: number }) => {
       const idx = rows.findIndex((r) => r.id === row.id)
       let undone = false
       safeSetRows((rs) => rs.filter((r) => r.id !== row.id))
       const duration = opts.duration ?? 5000
       const timer = setTimeout(() => {
         if (undone) return
-        opts.run().catch(() => {
+        opts.run().catch((e: unknown) => {
           safeSetRows((rs) => {
             const copy = [...rs]
             copy.splice(Math.min(idx, copy.length), 0, row)
             return copy
           })
-          showToast({ text: 'No se pudo eliminar. Se restauró el elemento.', tone: 'error' })
+          showToast({
+            title: 'No se pudo eliminar',
+            text: e instanceof Error && e.message ? `${e.message} Lo volvimos a mostrar en el listado.` : 'Lo volvimos a mostrar en el listado. Probá de nuevo en unos segundos.',
+            tone: 'error',
+          })
         })
       }, duration)
       showToast({
-        text: opts.label,
-        tone: 'info',
+        title: opts.title,
+        text: opts.text,
+        tone: 'success',
         duration,
         actionLabel: 'Deshacer',
         onAction: () => {

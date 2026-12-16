@@ -30,11 +30,14 @@ export function AppShell({
   user,
   navGroups,
   homeHref,
+  tools,
   children,
 }: {
   user: ShellUser
   navGroups: NavGroup[]
   homeHref: string
+  /** Herramientas extra del header, antes del tema (p. ej. el buscador del admin) */
+  tools?: React.ReactNode
   children: React.ReactNode
 }) {
   const displayName = user.name || user.email
@@ -49,6 +52,7 @@ export function AppShell({
         </Link>
 
         <div className="shell-tools">
+          {tools}
           <ThemeToggle />
           <NotificationsBell />
           <span className="shell-sep" aria-hidden="true" />

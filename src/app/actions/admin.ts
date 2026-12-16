@@ -24,6 +24,14 @@ import type {
 
 type ActionState = { error?: string } | undefined
 
+export type DeleteResult = { error?: string }
+
+/** Mensaje legible cuando la base rechaza un borrado */
+function deleteErrorMessage(error: { code?: string }, noun: string) {
+  if (error.code === '23503') return `No se puede eliminar ${noun} porque tiene registros asociados. Reasignalos y probá de nuevo.`
+  return `No pudimos eliminar ${noun}. Probá de nuevo en unos segundos.`
+}
+
 // ── Helpers internos ──────────────────────────────────────────────────────────
 
 async function assertAdmin() {
@@ -238,11 +246,13 @@ export async function updateCategory(
   redirect('/admin/categorias')
 }
 
-export async function deleteCategory(formData: FormData) {
+export async function deleteCategory(formData: FormData): Promise<DeleteResult> {
   const { supabase } = await assertAdmin()
   const id = formData.get('id') as string
-  await supabase.from('categories').delete().eq('id', id)
+  const { error } = await supabase.from('categories').delete().eq('id', id)
+  if (error) return { error: deleteErrorMessage(error, 'la categoría') }
   revalidatePath('/admin/categorias')
+  return {}
 }
 
 // ── Productos ─────────────────────────────────────────────────────────────────
@@ -307,11 +317,14 @@ export async function updateProduct(
   redirect('/admin/productos')
 }
 
-export async function deleteProduct(formData: FormData) {
+export async function deleteProduct(formData: FormData): Promise<DeleteResult> {
   const { supabase } = await assertAdmin()
   const id = formData.get('id') as string
-  await supabase.from('products').delete().eq('id', id)
+  const { error } = await supabase.from('products').delete().eq('id', id)
+  if (error) return { error: deleteErrorMessage(error, 'el curso') }
   revalidatePath('/admin/productos')
+  revalidatePath('/admin/contenidos')
+  return {}
 }
 
 // ── Contenidos ────────────────────────────────────────────────────────────────
@@ -421,11 +434,13 @@ export async function updateContent(
   redirect('/admin/contenidos')
 }
 
-export async function deleteContent(formData: FormData) {
+export async function deleteContent(formData: FormData): Promise<DeleteResult> {
   const { supabase } = await assertAdmin()
   const id = formData.get('id') as string
-  await supabase.from('contents').delete().eq('id', id)
+  const { error } = await supabase.from('contents').delete().eq('id', id)
+  if (error) return { error: deleteErrorMessage(error, 'el contenido') }
   revalidatePath('/admin/contenidos')
+  return {}
 }
 
 // ── Pantalla de bienvenida ────────────────────────────────────────────────────
@@ -692,12 +707,14 @@ export async function updateNews(
   redirect('/admin/novedades')
 }
 
-export async function deleteNews(formData: FormData) {
+export async function deleteNews(formData: FormData): Promise<DeleteResult> {
   const { supabase } = await assertAdmin()
   const id = formData.get('id') as string
-  await supabase.from('news').delete().eq('id', id)
+  const { error } = await supabase.from('news').delete().eq('id', id)
+  if (error) return { error: deleteErrorMessage(error, 'la novedad') }
   revalidatePath('/admin/novedades')
   revalidatePath('/novedades')
+  return {}
 }
 
 // ── Importador masivo de contenidos ───────────────────────────────────────────

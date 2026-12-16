@@ -1,9 +1,11 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { NewsTable, type NewsRow } from '@/components/admin/NewsTable'
+import { PageHead } from '@/components/wara/PageHead'
 
-export const metadata: Metadata = { title: 'Novedades — Admin' }
+export const metadata: Metadata = { title: 'Novedades' }
+
+export const dynamic = 'force-dynamic'
 
 export default async function NovedadesPage() {
   const supabase = await createClient()
@@ -21,18 +23,13 @@ export default async function NovedadesPage() {
   }))
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold text-[var(--text-primary)]">Novedades</h1>
-        <Link
-          href="/admin/novedades/nueva"
-          className="rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] transition-colors"
-        >
-          + Nueva
-        </Link>
-      </div>
-
-      <NewsTable news={rows} />
-    </div>
+    <>
+      <PageHead
+        title="Novedades"
+        subtitle="Avisos para los alumnos. Las programadas se publican solas en la fecha elegida."
+      />
+      {/* eslint-disable-next-line react-hooks/purity -- la hora de referencia se fija en el servidor */}
+      <NewsTable news={rows} now={Date.now()} />
+    </>
   )
 }

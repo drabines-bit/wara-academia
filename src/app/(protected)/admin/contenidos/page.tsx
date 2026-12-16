@@ -1,10 +1,15 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { Import } from 'iconoir-react'
 import { createClient } from '@/lib/supabase/server'
 import { ContentsTable, type ContentRow } from '@/components/admin/ContentsTable'
+import { buttonLook } from '@/components/wara/Button'
+import { PageHead } from '@/components/wara/PageHead'
 import type { Content, Product } from '@/types/database'
 
-export const metadata: Metadata = { title: 'Contenidos — Admin' }
+export const metadata: Metadata = { title: 'Contenidos' }
+
+export const dynamic = 'force-dynamic'
 
 type ContentWithProduct = Content & { products: Pick<Product, 'name'> | null }
 
@@ -26,27 +31,28 @@ export default async function ContenidosPage({
     return { ...content, productName: p?.name ?? '—' }
   })
 
-  return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold text-[var(--text-primary)]">Contenidos</h1>
-        <div className="flex gap-2">
-          <Link
-            href="/admin/contenidos/importar"
-            className="rounded-lg border border-[var(--border)] px-4 py-2 text-sm text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--text-primary)] transition-colors"
-          >
-            Importar
-          </Link>
-          <Link
-            href="/admin/contenidos/nuevo"
-            className="rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] transition-colors"
-          >
-            + Nuevo
-          </Link>
-        </div>
-      </div>
+  const importLook = buttonLook({ variant: 'outlined', height: 44 })
 
-      <ContentsTable contents={rows} products={products ?? []} initialProductId={producto ?? ''} />
-    </div>
+  return (
+    <>
+      <PageHead
+        title="Contenidos"
+        subtitle="Videos, documentos y enlaces de cada curso, ordenados por nivel."
+        actions={
+          <Link href="/admin/contenidos/importar" className={importLook.className} style={importLook.style}>
+            <span className="icon-glyph" style={{ width: 20, height: 20 }}>
+              <Import width={20} height={20} aria-hidden="true" />
+            </span>
+            <span>Importar contenidos</span>
+          </Link>
+        }
+      />
+      <ContentsTable
+        key={producto ?? ''}
+        contents={rows}
+        products={products ?? []}
+        initialProductId={producto ?? ''}
+      />
+    </>
   )
 }

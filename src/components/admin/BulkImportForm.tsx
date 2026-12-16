@@ -1,14 +1,19 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useState, useTransition, type ReactNode } from 'react'
 import Link from 'next/link'
+import { CloudUpload, Xmark } from 'iconoir-react'
 import {
   findExistingDriveIds,
   bulkCreateContents,
   scanDriveFolder,
   type BulkImportResult,
 } from '@/app/actions/admin'
-import { Button } from '@/components/ui/button'
+import { Alert } from '@/components/wara/Alert'
+import { Button, buttonLook } from '@/components/wara/Button'
+import { FormSection, SelectField, InputField, TextareaField } from '@/components/wara/FormField'
+import { St } from '@/components/wara/List'
+import { Steps } from '@/components/wara/Steps'
 import type { ComplexityLevel, ContentType, Product } from '@/types/database'
 
 const COMPLEXITY = [
@@ -24,11 +29,63 @@ const TYPES = [
   { value: 'otro', label: 'Otro (descargable)' },
 ] as const
 
-const SELECT_CLASS =
-  'rounded-lg border border-[var(--border)] bg-[var(--bg-card)] px-2.5 py-2 text-sm text-[var(--text-primary)] focus:outline focus:outline-2 focus:outline-[var(--accent)]'
+const STEPS = [
+  { title: 'Origen', description: 'Links o carpeta de Drive' },
+  { title: 'Revisión', description: 'Títulos, formato y nivel' },
+  { title: 'Resultado' },
+]
 
-const INPUT_CLASS =
-  'w-full rounded-lg border border-[var(--border)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline focus:outline-2 focus:outline-[var(--accent)]'
+const plural = (n: number, one: string, many: string) => `${n.toLocaleString('es-AR')} ${n === 1 ? one : many}`
+
+/** Pie fijo del asistente (WARA.md §11): mensaje de validación + Volver / Continuar */
+function WizardFoot({ message, tone, back, next }: { message: string; tone: 'ok' | 'warn'; back: ReactNode; next: ReactNode }) {
+  return (
+    <div className="savebar aw-savebar" role="region" aria-label="Acciones del asistente">
+      <div className="savebar-status" aria-live="polite">
+        <i aria-hidden="true" style={{ background: tone === 'ok' ? 'var(--color-success)' : 'var(--color-warning)' }} />
+        <span className="body-md">{message}</span>
+      </div>
+      <div className="savebar-row aw-savebar-row">
+        <div className="aw-savebar-danger" />
+        <div className="page-actions">
+          {back}
+          {next}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Select compacto dentro de una celda de la tabla de revisión */
+function CellSelect<V extends string>({
+  label,
+  value,
+  onChange,
+  options,
+  disabled,
+}: {
+  label: string
+  value: V
+  onChange: (v: V) => void
+  options: readonly { value: V; label: string }[]
+  disabled?: boolean
+}) {
+  return (
+    <select
+      className="input-field input-outlined aw-cell-input"
+      aria-label={label}
+      value={value}
+      disabled={disabled}
+      onChange={(e) => onChange(e.target.value as V)}
+    >
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </select>
+  )
+}
 
 type ParsedRow = {
   key: number
@@ -75,13 +132,15 @@ function parseType(raw: string | undefined, fallback: ContentType): ContentType 
 export function BulkImportForm({
   products,
   driveApiEnabled,
+  initialProductId,
 }: {
-  products: Product[]
+  products: Pick<Product, 'id' | 'name'>[]
   driveApiEnabled: boolean
+  initialProductId?: string
 }) {
   const [step, setStep] = useState<'paste' | 'preview' | 'done'>('paste')
   const [mode, setMode] = useState<'links' | 'folder'>('links')
-  const [productId, setProductId] = useState('')
+  const [productId, setProductId] = useState(initialProductId ?? '')
   const [defaultLevel, setDefaultLevel] = useState<ComplexityLevel>('basico')
   const [defaultType, setDefaultType] = useState<ContentType>('video')
   const [rawText, setRawText] = useState('')
@@ -95,10 +154,10 @@ export function BulkImportForm({
 
   function analyze() {
     setError('')
-    if (!productId) { setError('Seleccioná el curso de destino.'); return }
+    if (!productId) { setError('Elegí el curso de destino.'); return }
 
     const lines = rawText.split('\n').map((l) => l.trim()).filter(Boolean)
-    if (lines.length === 0) { setError('Pegá al menos un link de Drive.'); return }
+    if (lines.length === 0) { setError('Pegá al menos un link de Google Drive.'); return }
     if (lines.length > 200) { setError('Máximo 200 líneas por importación.'); return }
 
     const parsed: ParsedRow[] = []
@@ -150,7 +209,7 @@ export function BulkImportForm({
 
   function analyzeFolder() {
     setError('')
-    if (!productId) { setError('Seleccioná el curso de destino.'); return }
+    if (!productId) { setError('Elegí el curso de destino.'); return }
     if (!folderUrl.trim()) { setError('Pegá la URL de la carpeta de Drive.'); return }
 
     startTransition(async () => {
@@ -220,313 +279,338 @@ export function BulkImportForm({
     setError('')
   }
 
-  // ── Paso 3: resumen ──────────────────────────────────────────────────────────
+  const cancelLook = buttonLook({ variant: 'outlined', color: 'neutral', height: 48 })
+  const stepIndex = step === 'paste' ? 0 : step === 'preview' ? 1 : 2
+  const productName = products.find((p) => p.id === productId)?.name
+
+  // ── Paso 3: resultado ────────────────────────────────────────────────────────
   if (step === 'done' && result) {
+    const listLook = buttonLook({ variant: 'fill', height: 44 })
     return (
-      <div className="flex max-w-2xl flex-col gap-6">
-        <div className="rounded-xl border border-[var(--success)]/30 bg-[var(--success)]/5 p-6 text-center">
-          <p className="text-2xl font-bold text-[var(--text-primary)]">
-            {result.created} contenido{result.created === 1 ? '' : 's'} importado{result.created === 1 ? '' : 's'}
-          </p>
-          {result.skipped.length > 0 && (
-            <p className="mt-1 text-sm text-[var(--text-muted)]">
-              {result.skipped.length} omitido{result.skipped.length === 1 ? '' : 's'}
-            </p>
-          )}
-        </div>
+      <div className="page-body aw-form-body">
+        <Steps steps={STEPS} current={2} />
+        <Alert tone="success" title={`${plural(result.created, 'contenido importado', 'contenidos importados')}`}>
+          {productName ? `Ya están en ${productName}. ` : ''}
+          {result.skipped.length > 0 ? `${plural(result.skipped.length, 'fila se omitió', 'filas se omitieron')}: el detalle está abajo.` : 'No se omitió ninguna fila.'}
+        </Alert>
 
         {result.skipped.length > 0 && (
-          <div className="flex flex-col gap-2">
-            <h2 className="text-sm font-semibold text-[var(--text-primary)]">Omitidos</h2>
-            {result.skipped.map((s, i) => (
-              <div
-                key={i}
-                className="flex items-center justify-between gap-3 rounded-lg border border-[var(--warning)]/30 bg-[var(--warning)]/5 px-3 py-2 text-sm"
-              >
-                <span className="truncate text-[var(--text-primary)]">{s.title}</span>
-                <span className="shrink-0 text-xs text-[var(--warning)]">{s.reason}</span>
-              </div>
-            ))}
+          <div className="tb-wrap" role="region" aria-label="Filas omitidas" tabIndex={0}>
+            <table className="tb">
+              <caption className="sr-only">Filas que no se importaron y el motivo</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Título</th>
+                  <th scope="col">Motivo</th>
+                </tr>
+              </thead>
+              <tbody>
+                {result.skipped.map((s, i) => (
+                  <tr key={i}>
+                    <th scope="row" className="row-h aw-cell-main">
+                      {s.title}
+                    </th>
+                    <td>
+                      <St tone="warn">{s.reason}</St>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
 
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <Link
-            href="/admin/contenidos"
-            className="rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] transition-colors"
+            href={productId ? `/admin/contenidos?producto=${productId}` : '/admin/contenidos'}
+            className={listLook.className}
+            style={listLook.style}
           >
-            Ver contenidos
+            <span>Ver contenidos</span>
           </Link>
-          <button
-            onClick={reset}
-            className="rounded-lg border border-[var(--border)] px-4 py-2.5 text-sm text-[var(--text-secondary)] hover:border-[var(--accent)] transition-colors"
-          >
+          <Button variant="outlined" height={44} onClick={reset}>
             Importar más
-          </button>
-        </div>
-      </div>
-    )
-  }
-
-  // ── Paso 2: vista previa editable ────────────────────────────────────────────
-  if (step === 'preview') {
-    return (
-      <div className="flex flex-col gap-5">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[var(--text-secondary)]">
-          <span>
-            <span className="font-semibold text-[var(--text-primary)]">{importable.length}</span> para importar
-          </span>
-          {duplicates.length > 0 && (
-            <span className="text-[var(--warning)]">{duplicates.length} duplicado{duplicates.length === 1 ? '' : 's'} (se omiten)</span>
-          )}
-          {invalidLines.length > 0 && (
-            <span className="text-[var(--danger)]">{invalidLines.length} línea{invalidLines.length === 1 ? '' : 's'} sin link válido</span>
-          )}
-        </div>
-
-        {subfolders.length > 0 && (
-          <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-muted)]">
-            La carpeta contiene subcarpetas que no se escanean:{' '}
-            <span className="text-[var(--text-secondary)]">{subfolders.join(', ')}</span>.
-            Escanealas por separado si tienen contenido.
-          </div>
-        )}
-
-        <div className="flex flex-col gap-2">
-          {rows.map((row) => (
-            <div
-              key={row.key}
-              className={[
-                'flex flex-col gap-2 rounded-xl border p-3 sm:flex-row sm:items-center',
-                row.problem
-                  ? 'border-[var(--warning)]/40 bg-[var(--warning)]/5 opacity-70'
-                  : 'border-[var(--border)] bg-[var(--bg-surface)]',
-              ].join(' ')}
-            >
-              <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
-                <div className="flex-1 min-w-0">
-                  <input
-                    type="text"
-                    value={row.title}
-                    onChange={(e) => updateRow(row.key, { title: e.target.value })}
-                    placeholder="Título (requerido)"
-                    disabled={!!row.problem}
-                    className={[
-                      INPUT_CLASS,
-                      !row.problem && !row.title.trim() ? 'border-[var(--danger)]/50' : '',
-                    ].join(' ')}
-                  />
-                  <p className="mt-1 truncate font-mono text-[10px] text-[var(--text-muted)]">
-                    {row.driveFileId}
-                    {row.problem === 'duplicado' && (
-                      <span className="ml-2 font-sans text-[var(--warning)]">· Ya existe — se omite</span>
-                    )}
-                  </p>
-                </div>
-                <div className="flex shrink-0 gap-2">
-                  <select
-                    value={row.type}
-                    onChange={(e) => updateRow(row.key, { type: e.target.value as ContentType })}
-                    disabled={!!row.problem}
-                    aria-label="Tipo"
-                    className={SELECT_CLASS}
-                  >
-                    {TYPES.map((t) => (
-                      <option key={t.value} value={t.value}>{t.label}</option>
-                    ))}
-                  </select>
-                  <select
-                    value={row.complexity}
-                    onChange={(e) => updateRow(row.key, { complexity: e.target.value as ComplexityLevel })}
-                    disabled={!!row.problem}
-                    aria-label="Nivel"
-                    className={SELECT_CLASS}
-                  >
-                    {COMPLEXITY.map((c) => (
-                      <option key={c.value} value={c.value}>{c.label}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              <button
-                onClick={() => removeRow(row.key)}
-                aria-label="Quitar fila"
-                className="self-end sm:self-center shrink-0 rounded-md px-2 py-1 text-xs text-[var(--text-muted)] hover:text-[var(--danger)] transition-colors"
-              >
-                Quitar
-              </button>
-            </div>
-          ))}
-        </div>
-
-        {invalidLines.length > 0 && (
-          <div className="rounded-lg border border-[var(--danger)]/30 bg-[var(--danger)]/5 p-3">
-            <p className="text-xs font-medium text-[var(--danger)]">Líneas sin link de Drive válido (no se importan):</p>
-            <ul className="mt-1 flex flex-col gap-0.5">
-              {invalidLines.map((l, i) => (
-                <li key={i} className="truncate font-mono text-[10px] text-[var(--text-muted)]">{l}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {missingTitles > 0 && (
-          <p className="text-sm text-[var(--danger)]">
-            Completá el título de {missingTitles === 1 ? 'la fila marcada' : `las ${missingTitles} filas marcadas`} para poder importar.
-          </p>
-        )}
-        {error && <p className="text-sm text-[var(--danger)]">{error}</p>}
-
-        <div className="flex gap-3">
-          <Button onClick={doImport} loading={isPending} disabled={importable.length === 0 || missingTitles > 0}>
-            Importar {importable.length} contenido{importable.length === 1 ? '' : 's'}
           </Button>
-          <button
-            onClick={() => setStep('paste')}
-            className="inline-flex items-center text-sm text-[var(--text-muted)] hover:text-[var(--text-secondary)] transition-colors"
-          >
-            Volver
-          </button>
         </div>
       </div>
     )
   }
 
-  // ── Paso 1: pegar / escanear carpeta ─────────────────────────────────────────
-  return (
-    <div className="flex max-w-2xl flex-col gap-5">
-      {/* Selector de modo */}
-      <div className="flex gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-1 self-start">
-        {(
-          [
-            { id: 'links', label: 'Pegar links' },
-            { id: 'folder', label: 'Carpeta de Drive' },
-          ] as const
-        ).map((m) => (
-          <button
-            key={m.id}
-            onClick={() => { setMode(m.id); setError('') }}
-            className={[
-              'rounded-md px-3.5 py-1.5 text-sm transition-colors',
-              mode === m.id
-                ? 'bg-[var(--bg-card)] font-medium text-[var(--text-primary)]'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-secondary)]',
-            ].join(' ')}
-          >
-            {m.label}
-          </button>
-        ))}
-      </div>
+  // ── Paso 2: revisión editable ────────────────────────────────────────────────
+  if (step === 'preview') {
+    const message =
+      importable.length === 0
+        ? 'No hay filas para importar: todas están duplicadas o las quitaste.'
+        : missingTitles > 0
+          ? `Completá el título de ${missingTitles === 1 ? 'la fila marcada' : `las ${missingTitles} filas marcadas`} para importar.`
+          : `${plural(importable.length, 'contenido listo', 'contenidos listos')} para importar${productName ? ` en ${productName}` : ''}.`
+    return (
+      <>
+        <div className="page-body aw-form-body is-wide">
+          <Steps steps={STEPS} current={1} />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="flex flex-col gap-1.5">
-          <label className="text-sm font-medium text-[var(--text-secondary)]">Curso de destino</label>
-          <select
+          <div className="flex flex-wrap items-center gap-2" aria-live="polite">
+            <St tone="ok">{plural(importable.length, 'para importar', 'para importar')}</St>
+            {duplicates.length > 0 && <St tone="warn">{plural(duplicates.length, 'duplicado: se omite', 'duplicados: se omiten')}</St>}
+            {invalidLines.length > 0 && <St tone="danger">{plural(invalidLines.length, 'línea sin link válido', 'líneas sin link válido')}</St>}
+          </div>
+
+          {subfolders.length > 0 && (
+            <Alert tone="info" title="Hay subcarpetas sin escanear">
+              {subfolders.join(', ')}. Si tienen contenido, escanealas por separado.
+            </Alert>
+          )}
+          {error && (
+            <Alert tone="danger" title="No se importó" role="alert">
+              {error}
+            </Alert>
+          )}
+
+          <div className="tb-wrap" role="region" aria-label="Contenidos a importar" tabIndex={0}>
+            <table className="tb">
+              <caption className="sr-only">Contenidos detectados; editá el título, el formato y el nivel antes de importar</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Título</th>
+                  <th scope="col">Formato</th>
+                  <th scope="col">Nivel</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col" className="col-actions">
+                    <span className="sr-only">Acciones</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row, i) => {
+                  const missing = !row.problem && !row.title.trim()
+                  const name = row.title.trim() || `fila ${i + 1}`
+                  return (
+                    <tr key={row.key} className={row.problem ? 'is-disabled' : missing ? 'is-invalid' : undefined}>
+                      <td style={{ minWidth: 280 }}>
+                        <input
+                          type="text"
+                          className={`input-field input-outlined aw-cell-input${missing ? ' is-invalid' : ''}`}
+                          aria-label={`Título de la fila ${i + 1}`}
+                          aria-invalid={missing || undefined}
+                          value={row.title}
+                          onChange={(e) => updateRow(row.key, { title: e.target.value })}
+                          placeholder="Título del contenido"
+                          disabled={!!row.problem}
+                        />
+                        <span className="sub font-mono" title={row.rawLine}>
+                          {row.driveFileId}
+                        </span>
+                      </td>
+                      <td>
+                        <CellSelect
+                          label={`Formato de ${name}`}
+                          value={row.type}
+                          onChange={(v) => updateRow(row.key, { type: v })}
+                          options={TYPES}
+                          disabled={!!row.problem}
+                        />
+                      </td>
+                      <td>
+                        <CellSelect
+                          label={`Nivel de ${name}`}
+                          value={row.complexity}
+                          onChange={(v) => updateRow(row.key, { complexity: v })}
+                          options={COMPLEXITY}
+                          disabled={!!row.problem}
+                        />
+                      </td>
+                      <td>
+                        {row.problem === 'duplicado' ? (
+                          <St tone="warn">Ya existe</St>
+                        ) : missing ? (
+                          <St tone="danger">Falta título</St>
+                        ) : (
+                          <St tone="ok">Lista</St>
+                        )}
+                      </td>
+                      <td className="col-actions">
+                        <div className="row-act">
+                          <button
+                            type="button"
+                            className="ms-icon-btn"
+                            aria-label={`Quitar ${name} de la importación`}
+                            title="Quitar de la importación"
+                            onClick={() => removeRow(row.key)}
+                          >
+                            <Xmark width={16} height={16} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {invalidLines.length > 0 && (
+            <Alert tone="danger" title="Líneas sin link de Drive válido (no se importan)">
+              <span className="flex flex-col gap-0.5">
+                {invalidLines.map((l, i) => (
+                  <span key={i} className="block truncate font-mono text-[11px]">
+                    {l}
+                  </span>
+                ))}
+              </span>
+            </Alert>
+          )}
+        </div>
+
+        <WizardFoot
+          message={message}
+          tone={importable.length > 0 && missingTitles === 0 ? 'ok' : 'warn'}
+          back={
+            <Button variant="outlined" color="neutral" height={48} onClick={() => setStep('paste')} disabled={isPending}>
+              Volver
+            </Button>
+          }
+          next={
+            <Button
+              height={48}
+              busy={isPending}
+              onClick={doImport}
+              aria-disabled={importable.length === 0 || missingTitles > 0 || undefined}
+              disabled={importable.length === 0 || missingTitles > 0}
+              icon={<CloudUpload width={20} height={20} />}
+            >
+              {isPending ? 'Importando…' : `Importar ${plural(importable.length, 'contenido', 'contenidos')}`}
+            </Button>
+          }
+        />
+      </>
+    )
+  }
+
+  // ── Paso 1: origen ───────────────────────────────────────────────────────────
+  const canContinue = Boolean(productId) && (mode === 'links' ? Boolean(rawText.trim()) : driveApiEnabled && Boolean(folderUrl.trim()))
+  const pasteMessage = !productId
+    ? 'Elegí el curso de destino.'
+    : mode === 'links'
+      ? rawText.trim()
+        ? `${plural(rawText.split('\n').filter((l) => l.trim()).length, 'línea pegada', 'líneas pegadas')}. Revisás cada fila en el paso siguiente.`
+        : 'Pegá al menos un link de Google Drive.'
+      : !driveApiEnabled
+        ? 'El escaneo de carpetas no está configurado: usá «Pegar links».'
+        : folderUrl.trim()
+          ? 'Revisás los archivos detectados en el paso siguiente.'
+          : 'Pegá el link de la carpeta de Google Drive.'
+
+  return (
+    <>
+      <div className="page-body aw-form-body">
+        <Steps steps={STEPS} current={stepIndex} />
+        {error && (
+          <Alert tone="danger" title="No pudimos analizar el origen" role="alert">
+            {error}
+          </Alert>
+        )}
+
+        <FormSection title="Destino">
+          <SelectField
+            label="Curso"
+            required
             value={productId}
             onChange={(e) => setProductId(e.target.value)}
-            className={SELECT_CLASS}
-          >
-            <option value="">Seleccioná un curso</option>
-            {products.map((p) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
-            ))}
-          </select>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <label className="text-sm font-medium text-[var(--text-secondary)]">Nivel por defecto</label>
-          <select
+            options={[{ value: '', label: 'Elegí un curso' }, ...products.map((p) => ({ value: p.id, label: p.name }))]}
+          />
+          <SelectField
+            label="Nivel por defecto"
             value={defaultLevel}
             onChange={(e) => setDefaultLevel(e.target.value as ComplexityLevel)}
-            className={SELECT_CLASS}
-          >
-            {COMPLEXITY.map((c) => (
-              <option key={c.value} value={c.value}>{c.label}</option>
-            ))}
-          </select>
-        </div>
-        {mode === 'links' && (
-          <div className="flex flex-col gap-1.5">
-            <label className="text-sm font-medium text-[var(--text-secondary)]">Tipo por defecto</label>
-            <select
-              value={defaultType}
-              onChange={(e) => setDefaultType(e.target.value as ContentType)}
-              className={SELECT_CLASS}
-            >
-              {TYPES.map((t) => (
-                <option key={t.value} value={t.value}>{t.label}</option>
+            options={[...COMPLEXITY]}
+            help="Se aplica a las filas que no lo indican."
+          />
+        </FormSection>
+
+        <FormSection title="Origen">
+          <div className="fb-field is-wide">
+            <span className="fb-label" id="import-mode">
+              Desde dónde
+            </span>
+            <div className="fb-seg aw-seg" role="group" aria-labelledby="import-mode">
+              {(
+                [
+                  { id: 'links', label: 'Pegar links' },
+                  { id: 'folder', label: 'Carpeta de Drive' },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  aria-pressed={mode === m.id}
+                  onClick={() => {
+                    setMode(m.id)
+                    setError('')
+                  }}
+                >
+                  {m.label}
+                </button>
               ))}
-            </select>
+            </div>
           </div>
-        )}
+
+          {mode === 'links' ? (
+            <>
+              <SelectField
+                label="Formato por defecto"
+                value={defaultType}
+                onChange={(e) => setDefaultType(e.target.value as ContentType)}
+                options={[...TYPES]}
+                help="Para las líneas que no lo indican."
+              />
+              <TextareaField
+                label="Links de Google Drive"
+                value={rawText}
+                onChange={(e) => setRawText(e.target.value)}
+                className="font-mono"
+                minHeight={220}
+                placeholder={
+                  'Un link por línea:\nhttps://drive.google.com/file/d/ABC123…/view\n\nO filas copiadas de una planilla:\nTítulo ⇥ Link ⇥ Nivel ⇥ Formato ⇥ Descripción'
+                }
+                help="Acepta links, IDs sueltos o filas copiadas de Excel o Google Sheets (con tabulaciones). Hasta 200 líneas."
+              />
+            </>
+          ) : driveApiEnabled ? (
+            <InputField
+              label="Link de la carpeta"
+              type="url"
+              wide
+              value={folderUrl}
+              onChange={(e) => setFolderUrl(e.target.value)}
+              placeholder="https://drive.google.com/drive/folders/…"
+              autoComplete="off"
+              help="Compartida como «Cualquier persona con el enlace». El formato y el título salen del nombre de cada archivo."
+            />
+          ) : (
+            <div style={{ gridColumn: '1 / -1' }}>
+              <Alert tone="info" title="El escaneo de carpetas no está configurado">
+                Necesita una API key de Google Cloud con la Drive API habilitada, en la variable de entorno{' '}
+                <span className="font-mono">GOOGLE_DRIVE_API_KEY</span> (ver SETUP.md). Mientras tanto, usá «Pegar links».
+              </Alert>
+            </div>
+          )}
+        </FormSection>
       </div>
 
-      {mode === 'links' ? (
-        <div className="flex flex-col gap-1.5">
-          <label className="text-sm font-medium text-[var(--text-secondary)]">
-            Links de Google Drive
-          </label>
-          <textarea
-            value={rawText}
-            onChange={(e) => setRawText(e.target.value)}
-            rows={10}
-            placeholder={
-              'Un link por línea:\nhttps://drive.google.com/file/d/ABC123…/view\nhttps://drive.google.com/file/d/DEF456…/view\n\nO pegá filas desde Excel/Sheets con columnas:\nTítulo ⇥ Link ⇥ Nivel ⇥ Tipo ⇥ Descripción'
-            }
-            className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-card)] px-3.5 py-2.5 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline focus:outline-2 focus:outline-[var(--accent)]"
-          />
-          <p className="text-xs text-[var(--text-muted)]">
-            Acepta links de Drive, IDs sueltos, o filas copiadas de una planilla (con tabulaciones).
-            El nivel y tipo por defecto se aplican a las líneas que no los especifiquen; después podés ajustar cada fila.
-          </p>
-        </div>
-      ) : driveApiEnabled ? (
-        <div className="flex flex-col gap-1.5">
-          <label className="text-sm font-medium text-[var(--text-secondary)]">
-            URL de la carpeta de Drive
-          </label>
-          <input
-            type="url"
-            value={folderUrl}
-            onChange={(e) => setFolderUrl(e.target.value)}
-            placeholder="https://drive.google.com/drive/folders/…"
-            className={INPUT_CLASS}
-          />
-          <p className="text-xs text-[var(--text-muted)]">
-            La carpeta debe estar compartida como «Cualquier persona con el enlace».
-            Se detectan automáticamente el tipo (video/PDF/audio) y el título desde el nombre
-            de cada archivo. El nivel por defecto se aplica a todos; después podés ajustar cada fila.
-          </p>
-        </div>
-      ) : (
-        <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--bg-surface)] p-6 text-center">
-          <p className="text-sm font-medium text-[var(--text-secondary)]">
-            El escaneo de carpetas no está configurado
-          </p>
-          <p className="mx-auto mt-1 max-w-md text-xs text-[var(--text-muted)]">
-            Requiere una API key de Google Cloud con la Drive API habilitada, cargada como
-            variable de entorno <span className="font-mono">GOOGLE_DRIVE_API_KEY</span>.
-            Las instrucciones están en SETUP.md. Mientras tanto podés usar «Pegar links».
-          </p>
-        </div>
-      )}
-
-      {error && <p className="text-sm text-[var(--danger)]">{error}</p>}
-
-      <div className="flex gap-3">
-        <Button
-          onClick={mode === 'links' ? analyze : analyzeFolder}
-          loading={isPending}
-          disabled={mode === 'folder' && !driveApiEnabled}
-        >
-          {mode === 'links' ? 'Analizar' : 'Escanear carpeta'}
-        </Button>
-        <a
-          href="/admin/contenidos"
-          className="inline-flex items-center text-sm text-[var(--text-muted)] hover:text-[var(--text-secondary)] transition-colors"
-        >
-          Cancelar
-        </a>
-      </div>
-    </div>
+      <WizardFoot
+        message={pasteMessage}
+        tone={canContinue ? 'ok' : 'warn'}
+        back={
+          <Link href="/admin/contenidos" className={cancelLook.className} style={cancelLook.style}>
+            <span>Cancelar</span>
+          </Link>
+        }
+        next={
+          <Button height={48} busy={isPending} onClick={mode === 'links' ? analyze : analyzeFolder} disabled={!canContinue}>
+            {isPending ? 'Analizando…' : mode === 'links' ? 'Analizar links' : 'Escanear carpeta'}
+          </Button>
+        }
+      />
+    </>
   )
 }

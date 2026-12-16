@@ -1,91 +1,108 @@
 'use client'
 
-import { useActionState } from 'react'
+import { useActionState, useState, useTransition } from 'react'
+import { Bell } from 'iconoir-react'
 import { sendCourseNotification } from '@/app/actions/admin'
-import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
+import { Alert } from '@/components/wara/Alert'
+import { Button } from '@/components/wara/Button'
+import { FormSection, InputField, SelectField, TextareaField } from '@/components/wara/FormField'
 import type { Product } from '@/types/database'
 
-const SELECT_CLASS =
-  'w-full rounded-lg border border-[var(--border)] bg-[var(--bg-card)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] focus:outline focus:outline-2 focus:outline-[var(--accent)]'
+export function NotificationSendForm({ products }: { products: Pick<Product, 'id' | 'name'>[] }) {
+  const [state, formAction, pending] = useActionState(sendCourseNotification, undefined)
+  const [, startTransition] = useTransition()
+  const [title, setTitle] = useState('')
+  const [body, setBody] = useState('')
+  const [productId, setProductId] = useState('')
+  const [formKey, setFormKey] = useState(0)
 
-export function NotificationSendForm({ products }: { products: Product[] }) {
-  const [state, formAction, isPending] = useActionState(sendCourseNotification, undefined)
-
-  if (state?.sent) {
+  if (state?.sent !== undefined && formKey === 0) {
+    const product = products.find((p) => p.id === productId)
     return (
-      <div className="flex max-w-lg flex-col gap-5">
-        <div className="rounded-xl border border-[var(--success)]/30 bg-[var(--success)]/5 p-6 text-center">
-          <p className="text-lg font-bold text-[var(--text-primary)]">
-            Notificación enviada
-          </p>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            La van a ver {state.sent} alumno{state.sent === 1 ? '' : 's'} en su campanita.
-          </p>
+      <div className="page-body aw-form-body">
+        <Alert tone="success" title="Notificación enviada">
+          «{title}» le llegó a {state.sent.toLocaleString('es-AR')} {state.sent === 1 ? 'alumno' : 'alumnos'}
+          {product ? ` con acceso a ${product.name}` : ''}. La ven en la campana del encabezado.
+        </Alert>
+        <div>
+          <Button
+            variant="outlined"
+            height={44}
+            onClick={() => {
+              setTitle('')
+              setBody('')
+              setProductId('')
+              setFormKey(1)
+            }}
+          >
+            Enviar otra notificación
+          </Button>
         </div>
-        <a
-          href="/admin/notificaciones"
-          className="self-start rounded-lg border border-[var(--border)] px-4 py-2.5 text-sm text-[var(--text-secondary)] hover:border-[var(--accent)] transition-colors"
-        >
-          Enviar otra
-        </a>
       </div>
     )
   }
 
   return (
-    <form action={formAction} className="flex max-w-lg flex-col gap-5">
-      <div className="flex flex-col gap-1.5">
-        <label className="text-sm font-medium text-[var(--text-secondary)]">
-          Destinatarios
-        </label>
-        <select name="product_id" defaultValue="" className={SELECT_CLASS}>
-          <option value="">Todos los alumnos aprobados</option>
-          {products.map((p) => (
-            <option key={p.id} value={p.id}>
-              Alumnos con acceso a: {p.name}
-            </option>
-          ))}
-        </select>
-        <p className="text-xs text-[var(--text-muted)]">
-          Si elegís un curso, la notificación llega solo a los alumnos que lo
-          tienen habilitado por categoría, y el aviso los lleva a ese curso.
-        </p>
-      </div>
+    <form
+      key={formKey}
+      className="page-body aw-form-body"
+      onSubmit={(e) => {
+        e.preventDefault()
+        const fd = new FormData(e.currentTarget)
+        setFormKey(0)
+        startTransition(() => formAction(fd))
+      }}
+    >
+      {state?.error && !pending && (
+        <Alert tone="danger" title="No se envió" role="alert">
+          {state.error}
+        </Alert>
+      )}
 
-      <Input
-        label="Título"
-        name="title"
-        required
-        maxLength={120}
-        placeholder="Ej: Nueva capacitación disponible"
-      />
-
-      <div className="flex flex-col gap-1.5">
-        <label className="text-sm font-medium text-[var(--text-secondary)]">
-          Mensaje (opcional)
-        </label>
-        <textarea
-          name="body"
-          rows={3}
-          maxLength={500}
-          placeholder="Texto breve que se muestra debajo del título"
-          className={SELECT_CLASS}
+      <FormSection title="Destinatarios">
+        <SelectField
+          label="Quiénes la reciben"
+          name="product_id"
+          wide
+          value={productId}
+          onChange={(e) => setProductId(e.target.value)}
+          options={[
+            { value: '', label: 'Todos los alumnos aprobados' },
+            ...products.map((p) => ({ value: p.id, label: `Alumnos con acceso a ${p.name}` })),
+          ]}
+          help="Con un curso elegido, llega solo a quienes lo tienen habilitado y el aviso los lleva a ese curso."
         />
-      </div>
+      </FormSection>
 
-      {state?.error && <p className="text-sm text-[var(--danger)]">{state.error}</p>}
+      <FormSection title="Mensaje">
+        <InputField
+          label="Título"
+          name="title"
+          required
+          wide
+          maxLength={120}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="Ej.: Nueva capacitación disponible"
+          autoComplete="off"
+        />
+        <TextareaField
+          label="Texto"
+          name="body"
+          maxLength={500}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          placeholder="Se muestra debajo del título."
+          help={`Opcional. ${body.length.toLocaleString('es-AR')} de 500 caracteres.`}
+          minHeight={96}
+        />
+      </FormSection>
 
-      <div className="flex gap-3">
-        <Button type="submit" loading={isPending}>
-          Enviar notificación
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" height={44} busy={pending} disabled={!title.trim()} icon={<Bell width={20} height={20} />}>
+          {pending ? 'Enviando…' : 'Enviar notificación'}
         </Button>
-        <a
-          href="/admin"
-          className="inline-flex items-center text-sm text-[var(--text-muted)] hover:text-[var(--text-secondary)] transition-colors"
-        >
-          Cancelar
-        </a>
+        {!title.trim() && <span className="body-md text-[var(--text-secondary)]">Escribí un título para enviarla.</span>}
       </div>
     </form>
   )

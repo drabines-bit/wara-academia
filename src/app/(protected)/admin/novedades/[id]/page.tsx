@@ -1,48 +1,40 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { NewsForm } from '@/components/admin/NewsForm'
-import type { News } from '@/types/database'
+import { formatDate } from '@/components/alumno/news-meta'
+import { St } from '@/components/wara/List'
+import { DetailHead } from '@/components/wara/PageHead'
 
-export const metadata: Metadata = { title: 'Editar novedad — Admin' }
+export const metadata: Metadata = { title: 'Editar novedad' }
 
-export default async function EditarNovedadPage({
-  params,
-}: {
-  params: Promise<{ id: string }>
-}) {
+export const dynamic = 'force-dynamic'
+
+export default async function EditarNovedadPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const supabase = await createClient()
 
-  const { data: news } = await supabase
-    .from('news')
-    .select('*')
-    .eq('id', id)
-    .single() as { data: News | null }
-
-  const { data: products } = await supabase
-    .from('products')
-    .select('*')
-    .order('sort_order')
-    .order('name')
+  const [{ data: news }, { data: products }] = await Promise.all([
+    supabase.from('news').select('*').eq('id', id).maybeSingle(),
+    supabase.from('products').select('id, name').order('sort_order').order('name'),
+  ])
 
   if (!news) notFound()
+  // eslint-disable-next-line react-hooks/purity -- la hora de referencia se fija en el servidor
+  const scheduled = new Date(news.publish_at).getTime() > Date.now()
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <Link
-          href="/admin/novedades"
-          className="text-sm text-[var(--text-muted)] hover:text-[var(--accent)] transition-colors"
-        >
-          ← Novedades
-        </Link>
-        <h1 className="mt-2 text-xl font-bold text-[var(--text-primary)]">
-          Editar: {news.title}
-        </h1>
-      </div>
+    <>
+      <DetailHead crumbs={[{ label: 'Novedades', href: '/admin/novedades' }, { label: news.title }]} title={news.title}>
+        <div className="flex flex-wrap items-center gap-2">
+          {scheduled ? (
+            <St tone="warn">Programada para el {formatDate(news.publish_at)}</St>
+          ) : (
+            <St tone="ok">Publicada el {formatDate(news.publish_at)}</St>
+          )}
+        </div>
+      </DetailHead>
       <NewsForm news={news} products={products ?? []} />
-    </div>
+    </>
   )
 }

@@ -3,18 +3,46 @@
 import { Fragment, useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { HomeAlt, Megaphone, ProfileCircle, Settings } from 'iconoir-react'
-import type { NavGroup, NavIconKey } from './nav'
+import {
+  BookStack,
+  Bell,
+  ChatBubble,
+  DataTransferBoth,
+  Eye,
+  Group,
+  HomeAlt,
+  Label,
+  Medal,
+  MediaVideoList,
+  Megaphone,
+  ProfileCircle,
+  Settings,
+  StatsReport,
+  ViewGrid,
+} from 'iconoir-react'
+import type { NavGroup, NavIconKey, NavItem } from './nav'
 
 const ICONS: Record<NavIconKey, typeof HomeAlt> = {
   home: HomeAlt,
   news: Megaphone,
   profile: ProfileCircle,
   admin: Settings,
+  dashboard: ViewGrid,
+  users: Group,
+  categories: Label,
+  courses: BookStack,
+  contents: MediaVideoList,
+  notifications: Bell,
+  welcome: ChatBubble,
+  certificate: Medal,
+  odoo: DataTransferBoth,
+  reports: StatsReport,
+  student: Eye,
 }
 
-function isActive(pathname: string, href: string) {
-  return pathname === href || pathname.startsWith(`${href}/`)
+function isActive(pathname: string, item: NavItem) {
+  if (item.exact) return pathname === item.href
+  return pathname === item.href || pathname.startsWith(`${item.href}/`)
 }
 
 /** Menú lateral del AppShell (240px / 80px plegado) */
@@ -42,7 +70,7 @@ export function ShellSideNav({ groups }: { groups: NavGroup[] }) {
           </div>
           {group.items.map((item) => {
             const Icon = ICONS[item.icon]
-            const active = isActive(pathname, item.href)
+            const active = isActive(pathname, item)
             return (
               <Link
                 key={item.href}
@@ -66,13 +94,13 @@ export function ShellSideNav({ groups }: { groups: NavGroup[] }) {
 /** Barra inferior de mobile (< 768px): reemplaza al menú lateral */
 export function ShellBottomNav({ groups }: { groups: NavGroup[] }) {
   const pathname = usePathname()
-  const items = groups.flatMap((g) => g.items)
+  const items = groups.flatMap((g) => g.items).filter((i) => i.mobile !== false)
 
   return (
     <nav className="app-bottom-nav" aria-label="Navegación principal">
       {items.map((item) => {
         const Icon = ICONS[item.icon]
-        const active = isActive(pathname, item.href)
+        const active = isActive(pathname, item)
         return (
           <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined}>
             <Icon width={22} height={22} aria-hidden="true" />

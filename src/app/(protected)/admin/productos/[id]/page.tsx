@@ -1,48 +1,45 @@
 import type { Metadata } from 'next'
-import { notFound } from 'next/navigation'
 import Link from 'next/link'
+import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { ProductForm } from '@/components/admin/ProductForm'
-import type { Product } from '@/types/database'
+import { buttonLook } from '@/components/wara/Button'
+import { DetailHead } from '@/components/wara/PageHead'
+import { St } from '@/components/wara/List'
 
-export const metadata: Metadata = { title: 'Editar curso — Admin' }
+export const metadata: Metadata = { title: 'Editar curso' }
 
-export default async function EditarProductoPage({
-  params,
-}: {
-  params: Promise<{ id: string }>
-}) {
+export default async function EditarProductoPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const supabase = await createClient()
 
-  const { data: product } = await supabase
-    .from('products')
-    .select('*')
-    .eq('id', id)
-    .single() as { data: Product | null }
-
-  const { data: categories } = await supabase
-    .from('categories')
-    .select('*')
-    .order('sort_order')
-    .order('name')
+  const [{ data: product }, { data: categories }, { count }] = await Promise.all([
+    supabase.from('products').select('*').eq('id', id).maybeSingle(),
+    supabase.from('categories').select('id, name').order('sort_order').order('name'),
+    supabase.from('contents').select('id', { count: 'exact', head: true }).eq('product_id', id),
+  ])
 
   if (!product) notFound()
 
+  const contentsLook = buttonLook({ variant: 'outlined', height: 44 })
+  const contentCount = count ?? 0
+
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <Link
-          href="/admin/productos"
-          className="text-sm text-[var(--text-muted)] hover:text-[var(--accent)] transition-colors"
-        >
-          ← Cursos
-        </Link>
-        <h1 className="mt-2 text-xl font-bold text-[var(--text-primary)]">
-          Editar: {product.name}
-        </h1>
-      </div>
-      <ProductForm product={product} categories={categories ?? []} />
-    </div>
+    <>
+      <DetailHead
+        crumbs={[{ label: 'Cursos', href: '/admin/productos' }, { label: product.name }]}
+        title={product.name}
+        actions={
+          <Link href={`/admin/contenidos?producto=${product.id}`} className={contentsLook.className} style={contentsLook.style}>
+            <span>Ver {contentCount} {contentCount === 1 ? 'contenido' : 'contenidos'}</span>
+          </Link>
+        }
+      >
+        <div className="flex flex-wrap gap-2">
+          {product.is_mandatory ? <St tone="warn">Obligatorio</St> : <St tone="neutral">Opcional</St>}
+        </div>
+      </DetailHead>
+      <ProductForm product={product} categories={categories ?? []} contentCount={contentCount} />
+    </>
   )
 }

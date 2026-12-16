@@ -1,12 +1,11 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import {
-  adminTestOdooConnection,
-  adminCheckEmailInOdoo,
-} from '@/app/actions/admin'
-import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
+import { DataTransferBoth, Search } from 'iconoir-react'
+import { adminCheckEmailInOdoo, adminTestOdooConnection } from '@/app/actions/admin'
+import { Alert } from '@/components/wara/Alert'
+import { Button } from '@/components/wara/Button'
+import { FormSection, InputField } from '@/components/wara/FormField'
 
 type ConnState =
   | { status: 'idle' }
@@ -17,8 +16,10 @@ type ConnState =
 type EmailState =
   | { status: 'idle' }
   | { status: 'loading' }
-  | { status: 'ok'; found: boolean; ms: number }
+  | { status: 'ok'; email: string; found: boolean; ms: number }
   | { status: 'error'; error: string }
+
+const ms = (n: number) => `${n.toLocaleString('es-AR')} ms`
 
 export function OdooDiagnostics() {
   const [conn, setConn] = useState<ConnState>({ status: 'idle' })
@@ -36,118 +37,92 @@ export function OdooDiagnostics() {
 
   function runEmailCheck(e: React.FormEvent) {
     e.preventDefault()
-    if (!email.trim()) return
+    const value = email.trim()
+    if (!value) return
     setEmailResult({ status: 'loading' })
     startTransition(async () => {
-      const res = await adminCheckEmailInOdoo(email.trim())
-      setEmailResult(res.ok ? { status: 'ok', found: res.found, ms: res.ms } : { status: 'error', error: res.error })
+      const res = await adminCheckEmailInOdoo(value)
+      setEmailResult(
+        res.ok ? { status: 'ok', email: value, found: res.found, ms: res.ms } : { status: 'error', error: res.error }
+      )
     })
   }
 
   return (
-    <div className="flex flex-col gap-8">
-      {/* ── Test de conexión ── */}
-      <div className="flex flex-col gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-              Conexión a Odoo
-            </h2>
-            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-              Verifica autenticación y permisos de lectura sobre contactos.
-            </p>
+    <div className="page-body aw-form-body">
+      <FormSection
+        title="Conexión"
+        description="Verifica la autenticación y el permiso de lectura sobre los contactos."
+        aside={
+          <div className="flex flex-col gap-4">
+            <div>
+              <Button
+                variant="outlined"
+                height={44}
+                onClick={runConnectionTest}
+                busy={conn.status === 'loading'}
+                icon={<DataTransferBoth width={20} height={20} />}
+              >
+                {conn.status === 'loading' ? 'Probando…' : 'Probar conexión'}
+              </Button>
+            </div>
+            <div aria-live="polite">
+              {conn.status === 'ok' && (
+                <Alert tone="success" title={`Conexión correcta · usuario ${conn.uid}`}>
+                  {conn.contactsTotal.toLocaleString('es-AR')} contactos visibles · autenticación {ms(conn.authMs)}
+                  {conn.usedCachedAuth ? ' (sesión reutilizada)' : ''} · consulta {ms(conn.queryMs)}.
+                </Alert>
+              )}
+              {conn.status === 'error' && (
+                <Alert tone="danger" title="No pudimos conectar con Odoo">
+                  {conn.error}
+                </Alert>
+              )}
+            </div>
           </div>
-          <Button
-            onClick={runConnectionTest}
-            loading={conn.status === 'loading'}
-            variant="ghost"
-            className="border border-[var(--border)]"
-          >
-            Probar conexión
-          </Button>
-        </div>
+        }
+      >
+        {null}
+      </FormSection>
 
-        {conn.status === 'ok' && (
-          <div className="flex flex-col gap-1.5 rounded-lg border border-[var(--success)]/30 bg-[var(--success)]/5 px-4 py-3">
-            <p className="text-sm font-medium text-[var(--success)]">
-              ✓ Conexión OK — uid {conn.uid}
-            </p>
-            <p className="text-xs text-[var(--text-secondary)]">
-              {conn.contactsTotal.toLocaleString('es-AR')} contactos visibles ·{' '}
-              autenticación {conn.authMs} ms
-              {conn.usedCachedAuth && ' (sesión reutilizada)'} · consulta {conn.queryMs} ms
-            </p>
+      <FormSection
+        title="Verificar un email"
+        description="El mismo chequeo que corre cuando alguien se registra: si el email figura en Odoo, el acceso se aprueba solo."
+        aside={
+          <div aria-live="polite">
+            {emailResult.status === 'ok' &&
+              (emailResult.found ? (
+                <Alert tone="success" title="Figura en Odoo">
+                  {emailResult.email} se aprobaría automáticamente al registrarse. Consulta en {ms(emailResult.ms)}.
+                </Alert>
+              ) : (
+                <Alert tone="info" title="No figura en Odoo">
+                  {emailResult.email} quedaría pendiente de aprobación manual. Consulta en {ms(emailResult.ms)}.
+                </Alert>
+              ))}
+            {emailResult.status === 'error' && (
+              <Alert tone="danger" title="No se pudo verificar">
+                {emailResult.error}
+              </Alert>
+            )}
           </div>
-        )}
-
-        {conn.status === 'error' && (
-          <div className="rounded-lg border border-[var(--danger)]/30 bg-[var(--danger)]/5 px-4 py-3">
-            <p className="text-sm font-medium text-[var(--danger)]">✗ Falló la conexión</p>
-            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{conn.error}</p>
-          </div>
-        )}
-      </div>
-
-      {/* ── Búsqueda de email puntual ── */}
-      <div className="flex flex-col gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-5">
-        <div>
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-            Verificar un email
-          </h2>
-          <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-            Comprueba si un email específico figura en los contactos de Odoo
-            (el mismo chequeo que corre al registrarse un alumno).
-          </p>
-        </div>
-
-        <form onSubmit={runEmailCheck} className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <div className="flex-1">
-            <Input
-              label="Email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="alumno@ejemplo.com"
-              required
-            />
-          </div>
-          <Button type="submit" loading={emailResult.status === 'loading'}>
-            Verificar
+        }
+      >
+        <form onSubmit={runEmailCheck} className="aw-inline-form" style={{ gridColumn: '1 / -1' }}>
+          <InputField
+            label="Email"
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="alumno@empresa.com.ar"
+            autoComplete="off"
+          />
+          <Button type="submit" height={44} busy={emailResult.status === 'loading'} disabled={!email.trim()} icon={<Search width={20} height={20} />}>
+            {emailResult.status === 'loading' ? 'Verificando…' : 'Verificar email'}
           </Button>
         </form>
-
-        {emailResult.status === 'ok' && (
-          <div
-            className={[
-              'rounded-lg border px-4 py-3',
-              emailResult.found
-                ? 'border-[var(--success)]/30 bg-[var(--success)]/5'
-                : 'border-[var(--border)] bg-[var(--bg-card)]',
-            ].join(' ')}
-          >
-            <p
-              className={[
-                'text-sm font-medium',
-                emailResult.found ? 'text-[var(--success)]' : 'text-[var(--text-secondary)]',
-              ].join(' ')}
-            >
-              {emailResult.found
-                ? '✓ Encontrado — este email auto-aprobaría el registro'
-                : 'No encontrado — seguiría el circuito de aprobación manual'}
-            </p>
-            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-              Consulta resuelta en {emailResult.ms} ms
-            </p>
-          </div>
-        )}
-
-        {emailResult.status === 'error' && (
-          <div className="rounded-lg border border-[var(--danger)]/30 bg-[var(--danger)]/5 px-4 py-3">
-            <p className="text-sm font-medium text-[var(--danger)]">✗ No se pudo verificar</p>
-            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{emailResult.error}</p>
-          </div>
-        )}
-      </div>
+      </FormSection>
     </div>
   )
 }

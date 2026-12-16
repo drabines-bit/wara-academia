@@ -2,48 +2,67 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import {
+  Bell,
+  BookStack,
+  ChatBubble,
+  DataTransferBoth,
+  Group,
+  Import,
+  Label,
+  Medal,
+  MediaVideoList,
+  Megaphone,
+  PlusCircle,
+  Search,
+  StatsReport,
+  User,
+  ViewGrid,
+} from 'iconoir-react'
 import { getAdminSearchIndex, type AdminSearchItem } from '@/app/actions/admin'
 import { matchesQuery } from '@/lib/text'
 
-type QuickAction = { label: string; href: string; icon: string; group: 'Ir a' | 'Acciones' }
+type Icon = typeof Search
+type QuickAction = { label: string; href: string; Icon: Icon; group: 'Ir a' | 'Acciones' }
 
 const QUICK_ACTIONS: QuickAction[] = [
-  { label: 'Panel', href: '/admin', icon: '⊞', group: 'Ir a' },
-  { label: 'Usuarios', href: '/admin/usuarios', icon: '👥', group: 'Ir a' },
-  { label: 'Categorías', href: '/admin/categorias', icon: '🏷️', group: 'Ir a' },
-  { label: 'Cursos', href: '/admin/productos', icon: '🎓', group: 'Ir a' },
-  { label: 'Contenidos', href: '/admin/contenidos', icon: '🎬', group: 'Ir a' },
-  { label: 'Reportes', href: '/admin/reportes', icon: '📊', group: 'Ir a' },
-  { label: 'Nuevo curso', href: '/admin/productos/nuevo', icon: '+', group: 'Acciones' },
-  { label: 'Nuevo contenido', href: '/admin/contenidos/nuevo', icon: '+', group: 'Acciones' },
-  { label: 'Importar contenidos', href: '/admin/contenidos/importar', icon: '⇪', group: 'Acciones' },
-  { label: 'Enviar notificación', href: '/admin/notificaciones', icon: '🔔', group: 'Acciones' },
-  { label: 'Plantilla de certificado', href: '/admin/certificado', icon: '🎓', group: 'Acciones' },
-  { label: 'Conexión a Odoo', href: '/admin/odoo', icon: '🔌', group: 'Acciones' },
-  { label: 'Pantalla de bienvenida', href: '/admin/bienvenida', icon: '👋', group: 'Acciones' },
+  { label: 'Resumen', href: '/admin', Icon: ViewGrid, group: 'Ir a' },
+  { label: 'Usuarios', href: '/admin/usuarios', Icon: Group, group: 'Ir a' },
+  { label: 'Cursos', href: '/admin/productos', Icon: BookStack, group: 'Ir a' },
+  { label: 'Contenidos', href: '/admin/contenidos', Icon: MediaVideoList, group: 'Ir a' },
+  { label: 'Categorías', href: '/admin/categorias', Icon: Label, group: 'Ir a' },
+  { label: 'Novedades', href: '/admin/novedades', Icon: Megaphone, group: 'Ir a' },
+  { label: 'Reportes', href: '/admin/reportes', Icon: StatsReport, group: 'Ir a' },
+  { label: 'Nuevo curso', href: '/admin/productos/nuevo', Icon: PlusCircle, group: 'Acciones' },
+  { label: 'Nuevo contenido', href: '/admin/contenidos/nuevo', Icon: PlusCircle, group: 'Acciones' },
+  { label: 'Nueva novedad', href: '/admin/novedades/nueva', Icon: PlusCircle, group: 'Acciones' },
+  { label: 'Importar contenidos', href: '/admin/contenidos/importar', Icon: Import, group: 'Acciones' },
+  { label: 'Enviar notificación', href: '/admin/notificaciones', Icon: Bell, group: 'Acciones' },
+  { label: 'Plantilla de certificado', href: '/admin/certificado', Icon: Medal, group: 'Acciones' },
+  { label: 'Pantalla de bienvenida', href: '/admin/bienvenida', Icon: ChatBubble, group: 'Acciones' },
+  { label: 'Conexión a Odoo', href: '/admin/odoo', Icon: DataTransferBoth, group: 'Acciones' },
 ]
 
-const KIND_GROUP: Record<AdminSearchItem['kind'], string> = {
-  user: 'Usuarios',
-  product: 'Cursos',
-  content: 'Contenidos',
-}
-const KIND_ICON: Record<AdminSearchItem['kind'], string> = {
-  user: '👤',
-  product: '🎓',
-  content: '🎬',
+const KIND: Record<AdminSearchItem['kind'], { group: string; Icon: Icon }> = {
+  user: { group: 'Usuarios', Icon: User },
+  product: { group: 'Cursos', Icon: BookStack },
+  content: { group: 'Contenidos', Icon: MediaVideoList },
 }
 
 type Row = {
   key: string
   group: string
-  icon: string
+  Icon: Icon
   label: string
   sublabel?: string
   href: string
   showHeader: boolean
 }
 
+/**
+ * Búsqueda global del admin (Ctrl/⌘ + K): ir a una sección, a una acción o
+ * a un usuario, curso o contenido. Modal de un solo objetivo con <dialog>.
+ */
 export function CommandPalette() {
   const router = useRouter()
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -88,7 +107,7 @@ export function CommandPalette() {
     const quick: DraftRow[] = QUICK_ACTIONS.filter((a) => !q || matchesQuery(a.label, q)).map((a) => ({
       key: `quick-${a.href}`,
       group: a.group,
-      icon: a.icon,
+      Icon: a.Icon,
       label: a.label,
       href: a.href,
     }))
@@ -100,8 +119,8 @@ export function CommandPalette() {
           .slice(0, 30)
           .map((item) => ({
             key: `${item.kind}-${item.id}`,
-            group: KIND_GROUP[item.kind],
-            icon: KIND_ICON[item.kind],
+            group: KIND[item.kind].group,
+            Icon: KIND[item.kind].Icon,
             label: item.title,
             sublabel: item.subtitle,
             href: item.href,
@@ -137,36 +156,34 @@ export function CommandPalette() {
     }
   }
 
+  const activeId = rows[clampedSelected] ? `cmdk-${rows[clampedSelected].key}` : undefined
+
   return (
     <>
       <button
+        type="button"
         onClick={open}
-        aria-label="Abrir la paleta de comandos"
-        className="flex items-center gap-2 rounded-md border border-[var(--border)] px-2.5 py-1.5 text-xs text-[var(--text-muted)] transition-colors hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
+        className="shell-btn is-icon"
+        aria-label="Buscar en el panel (Ctrl + K)"
+        aria-keyshortcuts="Control+K"
+        title="Buscar en el panel (Ctrl + K)"
+        aria-haspopup="dialog"
       >
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <circle cx="11" cy="11" r="8" />
-          <path d="m21 21-4.35-4.35" />
-        </svg>
-        <span className="hidden sm:inline">Buscar</span>
-        <kbd className="hidden rounded border border-[var(--border)] bg-[var(--bg-card)] px-1 font-sans text-[10px] sm:inline">⌘K</kbd>
+        <Search width={22} height={22} aria-hidden="true" />
       </button>
 
       <dialog
         ref={dialogRef}
         className="cmdk-dialog"
-        aria-label="Paleta de comandos"
+        aria-label="Buscar en el panel de administración"
         onClose={() => setQuery('')}
         onClick={(e) => {
           if (e.target === dialogRef.current) close()
         }}
       >
-        <div className="flex max-h-[70svh] flex-col overflow-hidden rounded-[14px] border border-[var(--border)] bg-[var(--bg-surface)]">
-          <div className="flex items-center gap-2.5 border-b border-[var(--border)] px-4 py-3">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-[var(--text-muted)]">
-              <circle cx="11" cy="11" r="8" />
-              <path d="m21 21-4.35-4.35" />
-            </svg>
+        <div className="aw-cmdk">
+          <div className="aw-cmdk-head">
+            <Search width={20} height={20} aria-hidden="true" className="shrink-0 text-[var(--icon-muted)]" />
             <input
               autoFocus
               value={query}
@@ -175,52 +192,52 @@ export function CommandPalette() {
                 setSelected(0)
               }}
               onKeyDown={handleKeyDown}
-              placeholder="Buscar usuarios, cursos, contenidos o una acción…"
+              placeholder="Usuario, curso, contenido o acción"
               aria-label="Buscar en el panel de administración"
-              className="w-full bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+              role="combobox"
+              aria-expanded="true"
+              aria-controls="cmdk-list"
+              aria-activedescendant={activeId}
+              className="aw-cmdk-input"
             />
-            <kbd className="shrink-0 rounded border border-[var(--border)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">Esc</kbd>
+            <kbd className="aw-kbd">Esc</kbd>
           </div>
 
-          <div ref={listRef} role="listbox" aria-label="Resultados" className="overflow-y-auto p-2">
+          <div ref={listRef} id="cmdk-list" role="listbox" aria-label="Resultados" className="aw-cmdk-list">
             {loading && query.trim() !== '' && (
-              <p className="px-2.5 py-4 text-center text-xs text-[var(--text-muted)]">Buscando en usuarios, cursos y contenidos…</p>
-            )}
-            {rows.length === 0 && !loading && (
-              <p className="px-2.5 py-4 text-center text-xs text-[var(--text-muted)]">
-                Sin resultados para «{query}»
+              <p className="body-md m-0 px-3 py-4 text-center text-[var(--text-secondary)]">
+                Buscando en usuarios, cursos y contenidos…
               </p>
             )}
-            {rows.map((row, i) => {
-              return (
-                <div key={row.key}>
-                  {row.showHeader && (
-                    <p className="px-2.5 pb-1 pt-2.5 text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)] first:pt-1">
-                      {row.group}
-                    </p>
+            {rows.length === 0 && !loading && (
+              <p className="body-md m-0 px-3 py-4 text-center text-[var(--text-secondary)]">
+                Sin resultados para «{query.trim()}». Probá con un nombre, un email o el título de un curso.
+              </p>
+            )}
+            {rows.map((row, i) => (
+              <div key={row.key}>
+                {row.showHeader && <p className="ms-menu-group m-0">{row.group}</p>}
+                <button
+                  type="button"
+                  id={`cmdk-${row.key}`}
+                  data-row-index={i}
+                  role="option"
+                  aria-selected={i === clampedSelected}
+                  tabIndex={-1}
+                  onMouseEnter={() => setSelected(i)}
+                  onClick={() => select(row)}
+                  className={`ms-menu-item aw-cmdk-item${i === clampedSelected ? ' is-selected' : ''}`}
+                >
+                  <row.Icon width={18} height={18} aria-hidden="true" className="shrink-0 text-[var(--icon-muted)]" />
+                  <span className="min-w-0 flex-1 truncate">{row.label}</span>
+                  {row.sublabel && (
+                    <span className="body-md max-w-[45%] shrink-0 truncate text-[var(--text-secondary)]">
+                      {row.sublabel}
+                    </span>
                   )}
-                  <button
-                    data-row-index={i}
-                    role="option"
-                    aria-selected={i === clampedSelected}
-                    onMouseEnter={() => setSelected(i)}
-                    onClick={() => select(row)}
-                    className={[
-                      'flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left text-sm transition-colors',
-                      i === clampedSelected
-                        ? 'bg-[var(--bg-card)] text-[var(--text-primary)]'
-                        : 'text-[var(--text-secondary)]',
-                    ].join(' ')}
-                  >
-                    <span className="w-5 shrink-0 text-center text-base leading-none">{row.icon}</span>
-                    <span className="min-w-0 flex-1 truncate">{row.label}</span>
-                    {row.sublabel && (
-                      <span className="shrink-0 truncate text-xs text-[var(--text-muted)]">{row.sublabel}</span>
-                    )}
-                  </button>
-                </div>
-              )
-            })}
+                </button>
+              </div>
+            ))}
           </div>
         </div>
       </dialog>

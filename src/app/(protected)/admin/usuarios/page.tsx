@@ -2,18 +2,24 @@ import type { Metadata } from 'next'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { UsersTable, type UserRow } from '@/components/admin/UsersTable'
+import { PageHead } from '@/components/wara/PageHead'
 import type { UserStatus } from '@/types/database'
 
-export const metadata: Metadata = { title: 'Usuarios — Admin' }
+export const metadata: Metadata = { title: 'Usuarios' }
+
+export const dynamic = 'force-dynamic'
 
 export default async function UsuariosPage({
   searchParams,
 }: {
-  searchParams: Promise<{ estado?: string }>
+  searchParams: Promise<{ estado?: string; highlight?: string }>
 }) {
-  const { estado } = await searchParams
+  const { estado, highlight } = await searchParams
   const supabase = await createClient()
   const service = createServiceClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
 
   const [{ data: profiles }, { data: allCategories }] = await Promise.all([
     supabase
@@ -52,16 +58,23 @@ export default async function UsuariosPage({
     categoryIds: categoriesByUser[p.id] ?? [],
   }))
 
-  const initialStatus: '' | UserStatus =
-    estado === 'pending' || estado === 'approved' || estado === 'rejected' ? estado : ''
+  const initialStatus: 'all' | UserStatus =
+    estado === 'pending' || estado === 'approved' || estado === 'rejected' ? estado : 'all'
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold text-[var(--text-primary)]">Usuarios</h1>
-      </div>
-
-      <UsersTable users={users} allCategories={allCategories ?? []} initialStatus={initialStatus} />
-    </div>
+    <>
+      <PageHead
+        title="Usuarios"
+        subtitle="Aprobá solicitudes de acceso, asigná categorías y gestioná roles."
+      />
+      <UsersTable
+        key={`${initialStatus}-${highlight ?? ''}`}
+        users={users}
+        allCategories={allCategories ?? []}
+        currentUserId={user?.id ?? ''}
+        initialStatus={initialStatus}
+        highlightId={highlight}
+      />
+    </>
   )
 }

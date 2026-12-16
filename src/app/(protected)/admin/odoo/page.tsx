@@ -1,21 +1,17 @@
 import type { Metadata } from 'next'
 import { OdooDiagnostics } from '@/components/admin/OdooDiagnostics'
+import { PageHead } from '@/components/wara/PageHead'
 
-export const metadata: Metadata = { title: 'Conexión a Odoo — Admin' }
+export const metadata: Metadata = { title: 'Conexión a Odoo' }
 
 export default function OdooAdminPage() {
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-xl font-bold text-[var(--text-primary)]">
-          Conexión a Odoo
-        </h1>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Diagnóstico de la integración que aprueba automáticamente a los
-          alumnos cuyo email figura en los contactos de la empresa.
-        </p>
-      </div>
+    <>
+      <PageHead
+        title="Conexión a Odoo"
+        subtitle="Diagnóstico de la integración que aprueba sola a quien figura en los contactos de la empresa."
+      />
       <OdooDiagnostics />
-    </div>
+    </>
   )
 }

@@ -2,19 +2,30 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
+import { EditPencil, Megaphone, Search } from 'iconoir-react'
 import { deleteNews } from '@/app/actions/admin'
 import { useOptimisticRows } from '@/hooks/useOptimisticRows'
 import { matchesQuery } from '@/lib/text'
-import type { News, NewsCategory } from '@/types/database'
+import { NEWS_CATEGORY, NEWS_CATEGORY_ORDER, formatDate, newsAnchor } from '@/components/alumno/news-meta'
+import { Button, buttonLook } from '@/components/wara/Button'
+import { Chip } from '@/components/wara/Chip'
+import { ConfirmDialog } from '@/components/wara/Overlay'
+import { RowMenu } from '@/components/wara/RowMenu'
+import {
+  Empty,
+  FilterBar,
+  ListHead,
+  SearchFilter,
+  SegFilter,
+  SelectFilter,
+  St,
+  TableFoot,
+  TableState,
+  usePagination,
+} from '@/components/wara/List'
+import type { News, NewsAudience, NewsCategory } from '@/types/database'
 
-const CATEGORY_LABEL: Record<NewsCategory, string> = {
-  feature: 'Feature',
-  producto: 'Producto',
-  empleados: 'Empleados',
-  general: 'General',
-}
-
-const AUDIENCE_LABEL: Record<News['audience'], string> = {
+export const AUDIENCE_LABEL: Record<NewsAudience, string> = {
   todos: 'Todos',
   cliente: 'Clientes',
   empleado: 'Empleados',
@@ -22,142 +33,204 @@ const AUDIENCE_LABEL: Record<News['audience'], string> = {
 
 export type NewsRow = News & { productName: string | null }
 
-export function NewsTable({ news }: { news: NewsRow[] }) {
+type StateFilter = 'all' | 'published' | 'scheduled'
+
+/** Hora del día en pantalla: 14:30 hs (WARA.md §13) */
+function formatTime(iso: string) {
+  return (
+    new Date(iso).toLocaleTimeString('es-AR', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      timeZone: 'America/Argentina/Buenos_Aires',
+    }) + ' hs'
+  )
+}
+
+export function NewsTable({ news, now }: { news: NewsRow[]; now: number }) {
   const { rows, optimisticDelete } = useOptimisticRows(news)
-  const [categoryFilter, setCategoryFilter] = useState<'' | NewsCategory>('')
+  const [category, setCategory] = useState<'' | NewsCategory>('')
+  const [state, setState] = useState<StateFilter>('all')
   const [query, setQuery] = useState('')
+  const [toDelete, setToDelete] = useState<NewsRow | null>(null)
 
-  const filtered = useMemo(() => {
-    return rows.filter((n) => {
-      if (categoryFilter && n.category !== categoryFilter) return false
-      if (!matchesQuery(`${n.title} ${n.body}`, query)) return false
-      return true
-    })
-  }, [rows, categoryFilter, query])
+  const isScheduled = (n: NewsRow) => new Date(n.publish_at).getTime() > now
 
-  function handleDelete(n: NewsRow) {
+  const base = useMemo(
+    () =>
+      rows.filter((n) => {
+        if (category && n.category !== category) return false
+        return matchesQuery(`${n.title} ${n.body} ${n.productName ?? ''}`, query)
+      }),
+    [rows, category, query]
+  )
+  const scheduledCount = base.filter(isScheduled).length
+  const filtered = useMemo(
+    () =>
+      state === 'all'
+        ? base
+        : base.filter((n) => (state === 'scheduled' ? new Date(n.publish_at).getTime() > now : new Date(n.publish_at).getTime() <= now)),
+    [base, state, now]
+  )
+  const pagination = usePagination(filtered, 25)
+
+  const activeFilters = (query.trim() ? 1 : 0) + (category ? 1 : 0) + (state !== 'all' ? 1 : 0)
+  const clear = () => {
+    setQuery('')
+    setCategory('')
+    setState('all')
+  }
+
+  function confirmDelete() {
+    if (!toDelete) return
+    const n = toDelete
+    setToDelete(null)
     optimisticDelete(n, {
-      label: `Novedad eliminada: ${n.title}.`,
+      title: 'Novedad eliminada',
+      text: `Se eliminó «${n.title}».`,
       run: async () => {
         const fd = new FormData()
         fd.append('id', n.id)
-        await deleteNews(fd)
+        const result = await deleteNews(fd)
+        if (result.error) throw new Error(result.error)
       },
     })
   }
 
+  const newLook = buttonLook({ variant: 'fill', height: 44 })
+  const newAction = (
+    <Link href="/admin/novedades/nueva" className={newLook.className} style={newLook.style}>
+      <span>Nueva novedad</span>
+    </Link>
+  )
+
   return (
-    <div className="flex flex-col gap-4">
-      <div className="relative">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]">
-          <circle cx="11" cy="11" r="8" />
-          <path d="m21 21-4.35-4.35" />
-        </svg>
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Buscar por título o cuerpo…"
-          aria-label="Buscar novedad"
-          className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-card)] py-2.5 pl-10 pr-4 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline focus:outline-2 focus:outline-[var(--accent)]"
+    <div className="page-body">
+      <ListHead count={filtered.length} total={rows.length} singular="novedad" plural="novedades" action={newAction} />
+
+      <FilterBar activeCount={activeFilters} onClear={clear}>
+        <SearchFilter label="Buscar novedad" placeholder="Título, texto o curso" value={query} onChange={setQuery} />
+        <SelectFilter
+          label="Categoría"
+          value={category}
+          onChange={(v) => setCategory(v as '' | NewsCategory)}
+          width={200}
+          options={[
+            { value: '', label: 'Todas las categorías' },
+            ...NEWS_CATEGORY_ORDER.map((c) => ({ value: c, label: NEWS_CATEGORY[c].label })),
+          ]}
         />
-      </div>
+        <SegFilter<StateFilter>
+          label="Estado"
+          value={state}
+          onChange={setState}
+          options={[
+            { value: 'all', label: 'Todas', count: base.length, dot: 'var(--neutral-400)' },
+            { value: 'published', label: 'Publicadas', count: base.length - scheduledCount, dot: 'var(--success-400)' },
+            { value: 'scheduled', label: 'Programadas', count: scheduledCount, dot: 'var(--warning-400)' },
+          ]}
+        />
+      </FilterBar>
 
-      <div className="flex flex-wrap gap-2">
-        <button
-          onClick={() => setCategoryFilter('')}
-          className={[
-            'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-            !categoryFilter
-              ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent)]'
-              : 'border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--accent)]',
-          ].join(' ')}
-        >
-          Todas
-        </button>
-        {(Object.keys(CATEGORY_LABEL) as NewsCategory[]).map((c) => (
-          <button
-            key={c}
-            onClick={() => setCategoryFilter(c)}
-            className={[
-              'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-              categoryFilter === c
-                ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent)]'
-                : 'border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--accent)]',
-            ].join(' ')}
+      <div className="tb-wrap" role="region" aria-label="Novedades" tabIndex={0}>
+        {rows.length === 0 ? (
+          <TableState icon={<Megaphone width={24} height={24} />} title="Todavía no hay novedades" action={newAction}>
+            Contales a los alumnos sobre cursos nuevos, funciones o avisos generales.
+          </TableState>
+        ) : filtered.length === 0 ? (
+          <TableState
+            icon={<Search width={24} height={24} />}
+            title="Sin resultados para estos filtros"
+            action={
+              <Button variant="outlined" color="ink" size="m" onClick={clear}>
+                Limpiar filtros
+              </Button>
+            }
           >
-            {CATEGORY_LABEL[c]}
-          </button>
-        ))}
+            Probá con otra categoría, otro estado o una búsqueda distinta.
+          </TableState>
+        ) : (
+          <table className="tb">
+            <caption className="sr-only">Novedades ordenadas por fecha de publicación, de la más reciente a la más antigua</caption>
+            <thead>
+              <tr>
+                <th scope="col">Novedad</th>
+                <th scope="col">Categoría</th>
+                <th scope="col">Audiencia</th>
+                <th scope="col">Curso</th>
+                <th scope="col" aria-sort="descending">
+                  Publicación
+                </th>
+                <th scope="col">Estado</th>
+                <th scope="col" className="col-actions">
+                  <span className="sr-only">Acciones</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {pagination.pageItems.map((n) => {
+                const scheduled = isScheduled(n)
+                return (
+                  <tr key={n.id}>
+                    <th scope="row" className="row-h aw-cell-main">
+                      <Link href={`/admin/novedades/${n.id}`} className="tb-link block max-w-[280px] truncate" title={n.title}>
+                        {n.title}
+                      </Link>
+                      <span className="sub block max-w-[280px] truncate">{n.body}</span>
+                    </th>
+                    <td>
+                      <Chip tone={NEWS_CATEGORY[n.category].tone}>{NEWS_CATEGORY[n.category].label}</Chip>
+                    </td>
+                    <td>{AUDIENCE_LABEL[n.audience]}</td>
+                    <td>
+                      {n.productName ? (
+                        <span className="block max-w-[200px] truncate" title={n.productName}>
+                          {n.productName}
+                        </span>
+                      ) : (
+                        <Empty />
+                      )}
+                    </td>
+                    <td className="num">
+                      {formatDate(n.publish_at)}
+                      <span className="sub">{formatTime(n.publish_at)}</span>
+                    </td>
+                    <td>{scheduled ? <St tone="warn">Programada</St> : <St tone="ok">Publicada</St>}</td>
+                    <td className="col-actions">
+                      <div className="row-act">
+                        <Link href={`/admin/novedades/${n.id}`} className="ms-icon-btn" aria-label={`Editar ${n.title}`} title={`Editar ${n.title}`}>
+                          <EditPencil width={16} height={16} aria-hidden="true" />
+                        </Link>
+                        <RowMenu
+                          label={`Más acciones para ${n.title}`}
+                          items={[
+                            {
+                              label: 'Ver como alumno',
+                              disabled: scheduled,
+                              onSelect: () => window.open(`/novedades#${newsAnchor(n.id)}`, '_blank'),
+                            },
+                            { label: 'Eliminar novedad', danger: true, separatorBefore: true, onSelect: () => setToDelete(n) },
+                          ]}
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        )}
       </div>
+      <TableFoot {...pagination} />
 
-      {rows.length > 0 && (
-        <p className="text-xs text-[var(--text-muted)]">
-          {filtered.length} de {rows.length}
-        </p>
-      )}
-
-      {rows.length === 0 ? (
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-8 text-center">
-          <p className="text-[var(--text-muted)]">No hay novedades todavía.</p>
-          <Link href="/admin/novedades/nueva" className="mt-3 inline-block text-sm text-[var(--accent)] hover:underline">
-            Crear la primera
-          </Link>
-        </div>
-      ) : filtered.length === 0 ? (
-        <p className="text-sm text-[var(--text-muted)]">Sin resultados para «{query}».</p>
-      ) : (
-        <div className="flex flex-col gap-3">
-          {filtered.map((n) => {
-            const isScheduled = new Date(n.publish_at) > new Date()
-            return (
-              <div
-                key={n.id}
-                className="flex items-center justify-between gap-4 rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-3"
-              >
-                <div className="min-w-0">
-                  <p className="truncate font-medium text-[var(--text-primary)]">{n.title}</p>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
-                    <span className="rounded bg-[var(--bg-card)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
-                      {CATEGORY_LABEL[n.category]}
-                    </span>
-                    <span>·</span>
-                    <span>{AUDIENCE_LABEL[n.audience]}</span>
-                    {n.productName && (
-                      <>
-                        <span>·</span>
-                        <span>{n.productName}</span>
-                      </>
-                    )}
-                    <span>·</span>
-                    {isScheduled ? (
-                      <span className="rounded-full bg-[var(--warning)]/15 px-2 py-0.5 text-[10px] font-medium text-[var(--warning)]">
-                        Programada: {new Date(n.publish_at).toLocaleString('es-AR')}
-                      </span>
-                    ) : (
-                      <span>{new Date(n.publish_at).toLocaleDateString('es-AR')}</span>
-                    )}
-                  </div>
-                </div>
-                <div className="flex shrink-0 gap-1">
-                  <Link
-                    href={`/admin/novedades/${n.id}`}
-                    className="rounded-md px-3 py-1.5 text-xs text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-card)]"
-                  >
-                    Editar
-                  </Link>
-                  <button
-                    onClick={() => handleDelete(n)}
-                    className="rounded-md px-3 py-1.5 text-xs text-[var(--danger)] transition-colors hover:bg-[var(--danger)]/10"
-                  >
-                    Eliminar
-                  </button>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      )}
+      <ConfirmDialog
+        open={!!toDelete}
+        title={`¿Eliminar la novedad «${toDelete?.title ?? ''}»?`}
+        description="Deja de verse en Novedades y en el inicio de los alumnos. Vas a tener 5 segundos para deshacerlo."
+        confirmLabel="Eliminar novedad"
+        onConfirm={confirmDelete}
+        onCancel={() => setToDelete(null)}
+      />
     </div>
   )
 }

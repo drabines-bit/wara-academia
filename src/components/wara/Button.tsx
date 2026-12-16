@@ -48,6 +48,7 @@ export function buttonLook({
 
 type ButtonProps = ButtonLookOptions &
   Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'color'> & {
+    ref?: React.Ref<HTMLButtonElement>
     /** Muestra el estado ocupado: deshabilita y marca aria-busy */
     busy?: boolean
     icon?: ReactNode

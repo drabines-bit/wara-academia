@@ -1,94 +1,87 @@
 'use client'
 
-import { useActionState, useState } from 'react'
+import { useRef, useState } from 'react'
+import { WarningTriangle } from 'iconoir-react'
 import { updateWelcomeSettings } from '@/app/actions/admin'
-import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
+import { AdminForm } from '@/components/admin/AdminForm'
+import { PreviewPanel } from '@/components/admin/PreviewPanel'
+import { Chip } from '@/components/wara/Chip'
+import { FormSection, InputField, TextareaField } from '@/components/wara/FormField'
 
-export function WelcomeSettingsForm({
-  initialTitle,
-  initialBody,
-}: {
-  initialTitle: string
-  initialBody: string
-}) {
-  const [state, formAction, isPending] = useActionState(updateWelcomeSettings, undefined)
+export function WelcomeSettingsForm({ initialTitle, initialBody }: { initialTitle: string; initialBody: string }) {
   const [title, setTitle] = useState(initialTitle)
   const [body, setBody] = useState(initialBody)
+  const saved = useRef({ title: initialTitle, body: initialBody })
+
+  const paragraphs = (body.trim() || 'Acá va el texto de bienvenida.').split(/\n\s*\n/)
 
   return (
-    <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-      {/* ── Formulario ── */}
-      <form action={formAction} className="flex flex-col gap-5">
-        <Input
+    <AdminForm
+      action={updateWelcomeSettings}
+      submitLabel="Guardar bienvenida"
+      details={{
+        pristine: 'La bienvenida está publicada.',
+        dirty: 'Los alumnos ven la versión anterior hasta que guardes.',
+        saved: 'Los alumnos ya ven la bienvenida nueva.',
+      }}
+      onSaved={() => {
+        saved.current = { title, body }
+      }}
+      onDiscard={() => {
+        setTitle(saved.current.title)
+        setBody(saved.current.body)
+      }}
+      preview={
+        <PreviewPanel caption="Lo que ve el alumno hasta completar el curso obligatorio.">
+          <div className="flex flex-col gap-1">
+            <h2 className="m-0 text-[24px] font-bold leading-8 text-[var(--text-primary)]">
+              {title.trim() ? `${title.trim().replace(/!$/, '')}, Romina!` : 'Título de bienvenida'}
+            </h2>
+            <p className="body-lg m-0 text-[var(--text-secondary)]">Antes de empezar, completá el curso obligatorio.</p>
+          </div>
+          <div className="aw-preview-card">
+            {paragraphs.map((p, i) => (
+              <p key={i} className="body-lg m-0 text-[var(--text-secondary)]">
+                {p}
+              </p>
+            ))}
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="overline">Tu primer paso</span>
+            <Chip tone="warning" icon={<WarningTriangle width={12} height={12} />}>
+              Obligatorio
+            </Chip>
+          </div>
+          <p className="body-md m-0 text-[var(--text-secondary)]">Debajo aparecen el curso obligatorio y el resto de los cursos, bloqueados.</p>
+        </PreviewPanel>
+      }
+    >
+      <FormSection
+        title="Texto de bienvenida"
+        description="Qué es WARA, el objetivo de la academia y sus limitaciones. El título suma el nombre del alumno."
+      >
+        <InputField
           label="Título"
           name="title"
           required
+          wide
           maxLength={120}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="¡Bienvenido a la Academia WARA!"
+          autoComplete="off"
         />
-
-        <div className="flex flex-col gap-1.5">
-          <label className="text-sm font-medium text-[var(--text-secondary)]">
-            Texto de bienvenida
-          </label>
-          <textarea
-            name="body"
-            required
-            rows={14}
-            maxLength={4000}
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-card)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline focus:outline-2 focus:outline-[var(--accent)] leading-relaxed"
-          />
-          <p className="text-xs text-[var(--text-muted)]">
-            Separá los párrafos con una línea en blanco. Acá va qué es WARA, el
-            objetivo de la academia y sus limitaciones.
-          </p>
-        </div>
-
-        {state?.error && <p className="text-sm text-[var(--danger)]">{state.error}</p>}
-        {state?.success && (
-          <p className="text-sm text-[var(--success)]">Bienvenida guardada correctamente.</p>
-        )}
-
-        <Button type="submit" loading={isPending} className="self-start">
-          Guardar
-        </Button>
-      </form>
-
-      {/* ── Vista previa ── */}
-      <div className="flex flex-col gap-2">
-        <p className="text-sm font-medium text-[var(--text-secondary)]">
-          Vista previa (lo que ve el alumno)
-        </p>
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-base)] p-6">
-          <h1 className="text-2xl font-bold text-[var(--text-primary)]">
-            {title || 'Título de bienvenida'}
-          </h1>
-          <div className="mt-3 flex flex-col gap-3">
-            {(body || 'Texto de bienvenida…').split(/\n\s*\n/).map((paragraph, i) => (
-              <p key={i} className="text-sm leading-relaxed text-[var(--text-secondary)]">
-                {paragraph}
-              </p>
-            ))}
-          </div>
-          <div className="mt-6 flex items-center gap-2">
-            <span className="text-sm font-semibold text-[var(--text-primary)]">
-              Tu primer paso
-            </span>
-            <span className="rounded-full bg-[var(--warning)]/15 px-2 py-0.5 text-xs font-medium text-[var(--warning)]">
-              Obligatorio
-            </span>
-          </div>
-          <p className="mt-2 text-xs text-[var(--text-muted)]">
-            (Debajo aparece la card del curso obligatorio y, más abajo, el resto
-            de los cursos bloqueados.)
-          </p>
-        </div>
-      </div>
-    </div>
+        <TextareaField
+          label="Texto"
+          name="body"
+          required
+          maxLength={4000}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          help={`Separá los párrafos con una línea en blanco. ${body.length.toLocaleString('es-AR')} de 4.000 caracteres.`}
+          minHeight={280}
+        />
+      </FormSection>
+    </AdminForm>
   )
 }

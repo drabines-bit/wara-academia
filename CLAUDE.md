@@ -42,8 +42,9 @@ La UI usa `@waragps/design-system` (HTML + clases, sin componentes React). Guía
 - `postcss-strip-remote-fonts.cjs` quita los `@import` de Google Fonts del CSS del paquete (v1.0.0 rompe el build de Turbopack sin esto).
 - Las clases Wara no están en ningún `@layer`: le ganan a las utilidades de Tailwind en el mismo elemento. Layout con wrappers o `style`.
 - Fugas conocidas: no usar el elemento `<footer>` (el paquete le aplica estilos globales); la utilidad `overline` de Tailwind choca con `.overline` (neutralizada en `globals.css`).
-- Componentes propios sobre el sistema: `src/components/wara/` (Button, TextField, Alert, Chip, Toast, Breadcrumb, PageHead/DetailHead, ProgressBar, ThemeToggle) y `src/components/shell/` (AppShell, menú, nav mobile).
-- El admin (sprint 4) todavía usa alias heredados (`--accent`, `--bg-card`, `--border`…) de `globals.css` y `src/components/ui/`; se borran cuando termine la migración.
+- Componentes propios sobre el sistema: `src/components/wara/` (Button, TextField, Alert, Chip, Toast, Breadcrumb, PageHead/DetailHead, ProgressBar, ThemeToggle, List (ListHead, FilterBar, filtros, St, TableFoot, TableState, usePagination), RowMenu, Overlay (ConfirmDialog, Drawer), FormField, SaveBar, Steps) y `src/components/shell/` (AppShell, menú, nav mobile).
+- Admin: los formularios usan `AdminForm` (`src/components/admin/`): detecta cambios sin guardar, barra de guardado, error y eliminar con confirmación. Envía desde `onSubmit` para que React no vacíe los campos si el servidor devuelve error. Las acciones `delete*` devuelven `{ error }` (no tiran: Next oculta el mensaje en producción).
+- No quedan alias heredados ni `src/components/ui/`: todo estilo propio usa tokens Wara.
 
 ## Temas
 Claro (default) y oscuro: `data-theme="light|dark"` en `<html>`. Lógica en `src/lib/theme.ts`.
@@ -62,4 +63,4 @@ Toda la UI en español (Argentina). `lang="es-AR"` en el html root.
 - Sprint 1 ✅ Base del sistema, AppShell, pantallas de acceso y bienvenida (`/contenido`)
 - Sprint 2 ✅ Navegación de cursos: producto → nivel → contenido, visor, felicitación, certificado (sin `framer-motion`)
 - Sprint 3 ✅ Resto del alumno: novedades, Mi perfil (formulario con barra de guardado), botones flotantes, Spotify, error/404
-- Sprint 4 Panel de administración (AppShell admin, listados, formularios con barra de guardado) y borrar alias heredados
+- Sprint 4 ✅ Panel de administración (AppShell admin, listados, formularios con barra de guardado) y borrar alias heredados

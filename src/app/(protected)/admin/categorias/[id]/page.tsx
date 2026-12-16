@@ -1,41 +1,25 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { CategoryForm } from '@/components/admin/CategoryForm'
-import type { Category } from '@/types/database'
+import { DetailHead } from '@/components/wara/PageHead'
 
-export const metadata: Metadata = { title: 'Editar categoría — Admin' }
+export const metadata: Metadata = { title: 'Editar categoría' }
 
-export default async function EditarCategoriaPage({
-  params,
-}: {
-  params: Promise<{ id: string }>
-}) {
+export default async function EditarCategoriaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const supabase = await createClient()
-  const { data: category } = await supabase
-    .from('categories')
-    .select('*')
-    .eq('id', id)
-    .single() as { data: Category | null }
+  const [{ data: category }, { count }] = await Promise.all([
+    supabase.from('categories').select('*').eq('id', id).maybeSingle(),
+    supabase.from('products').select('id', { count: 'exact', head: true }).eq('category_id', id),
+  ])
 
   if (!category) notFound()
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <Link
-          href="/admin/categorias"
-          className="text-sm text-[var(--text-muted)] hover:text-[var(--accent)] transition-colors"
-        >
-          ← Categorías
-        </Link>
-        <h1 className="mt-2 text-xl font-bold text-[var(--text-primary)]">
-          Editar: {category.name}
-        </h1>
-      </div>
-      <CategoryForm category={category} />
-    </div>
+    <>
+      <DetailHead crumbs={[{ label: 'Categorías', href: '/admin/categorias' }, { label: category.name }]} title={category.name} />
+      <CategoryForm category={category} productCount={count ?? 0} />
+    </>
   )
 }
